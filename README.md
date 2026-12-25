@@ -11,7 +11,7 @@ Bi-a góc nhìn người thật. Đấu với máy, chơi hai người trên m�
 | Máy | Cách làm |
 | --- | --- |
 | iPhone, iPad | Mở link trên bằng **Safari**, bấm **Chia sẻ**, chọn **Thêm vào MH chính**. Mở PoolLab 3 từ màn hình chính để chơi toàn màn hình. Cần iOS 15 trở lên. |
-| Android | Mở link bằng Chrome rồi bấm **Cài đặt**, hoặc tải [APK](https://github.com/docuong322/PoolLab-3/releases/latest/download/PoolLab-3.apk). |
+| Android | Mở link bằng Chrome rồi bấm **Cài đặt**, hoặc tải [APK](https://docuong322.github.io/PoolLab-3/PoolLab-3.apk). |
 | Máy tính | Mở link bằng trình duyệt. |
 
 Chơi ngang màn hình. Trên iPhone, gạt nút rung sang chế độ có chuông thì mới nghe được tiếng.
