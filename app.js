@@ -1152,7 +1152,7 @@ function settings(at=page){
  if(at==='about')$('aboutText').innerHTML=about()
 }
 const tabsPage=(list,at)=>'<div class="seg tabs">'+Object.entries(list).map(([k,v])=>'<button data-page="'+k+'" class="'+(k===at?'selected':'')+'">'+v+'</button>').join('')+'</div>';
-const about=()=>'<p><b>'+APP.name+' '+APP.version+'</b> · Mã máy <b class="mark">'+Locks.code+'</b></p>'+(Locks.bad.length?'<p><small>Dòng chưa hiểu trong tu-do.txt: '+Locks.bad.slice(0,6).map(s=>s.replace(/[<>&]/g,'')).join(' · ')+'</small></p>':'')+'<p>Bi-a góc nhìn người thật với luật rút gọn. Mọi phần trừ Chơi online đều chạy không cần mạng.</p><h3>Quyền riêng tư</h3><p>PoolLab lưu ván đang chơi, thiết lập, xu và tiến độ học trên thiết bị. Trò chơi không yêu cầu tài khoản và không chứa quảng cáo.'+(WEB?' Trang được đặt trên GitHub Pages; GitHub có thể ghi địa chỉ mạng của máy khi tải trang.':'')+'</p><p>Video chỉ được tạo khi bạn bấm Lưu ở màn hình xem lại. Video nằm trong máy của bạn, PoolLab không gửi đi đâu.</p><p>Khi bạn mở hoặc vào phòng online, tên bạn tự đặt và các cú đánh được gửi tới máy của người chơi cùng qua máy chủ trung chuyển. Nội dung được mã hóa bằng mã phòng và không được lưu lại.</p><h3>Tên thương hiệu</h3><p>Tên các hãng cơ, hãng bàn và giải đấu thuộc về chủ sở hữu của chúng. PoolLab không liên kết với các hãng và ban tổ chức này.</p><h3>Cơ thủ</h3><p>Tên, trình độ và lối đánh của các cơ thủ đều là hư cấu. Khuôn mặt và tóc dựng từ mẫu mở MakeHuman (CC0).</p><p>Bạn có thể xóa dữ liệu trong '+(WEB?'cài đặt trang web của trình duyệt':'phần thông tin ứng dụng của Android')+'.</p>';
+const about=()=>'<p><b>'+APP.name+' · bản '+APP.version+'</b> · Mã máy <b class="mark">'+Locks.code+'</b></p>'+(Locks.bad.length?'<p><small>Dòng chưa hiểu trong tu-do.txt: '+Locks.bad.slice(0,6).map(s=>s.replace(/[<>&]/g,'')).join(' · ')+'</small></p>':'')+'<p>Bi-a góc nhìn người thật với luật rút gọn. Mọi phần trừ Chơi online đều chạy không cần mạng.</p><h3>Quyền riêng tư</h3><p>PoolLab lưu ván đang chơi, thiết lập, xu và tiến độ học trên thiết bị. Trò chơi không yêu cầu tài khoản và không chứa quảng cáo.'+(WEB?' Trang được đặt trên GitHub Pages; GitHub có thể ghi địa chỉ mạng của máy khi tải trang.':'')+'</p><p>Video chỉ được tạo khi bạn bấm Lưu ở màn hình xem lại. Video nằm trong máy của bạn, PoolLab không gửi đi đâu.</p><p>Khi bạn mở hoặc vào phòng online, tên bạn tự đặt và các cú đánh được gửi tới máy của người chơi cùng qua máy chủ trung chuyển. Nội dung được mã hóa bằng mã phòng và không được lưu lại.</p><h3>Tên thương hiệu</h3><p>Tên các hãng cơ, hãng bàn và giải đấu thuộc về chủ sở hữu của chúng. PoolLab không liên kết với các hãng và ban tổ chức này.</p><h3>Cơ thủ</h3><p>Tên, trình độ và lối đánh của các cơ thủ đều là hư cấu. Khuôn mặt và tóc dựng từ mẫu mở MakeHuman (CC0).</p><p>Bạn có thể xóa dữ liệu trong '+(WEB?'cài đặt trang web của trình duyệt':'phần thông tin ứng dụng của Android')+'.</p>';
 
 /* ------ The front page: the table in its room turns slowly behind it. ------ */
 const unfinished=()=>state&&!state.over&&!lesson&&(count>0||race.won[0]+race.won[1]>0||kind==='practice'&&!!state.setup);
@@ -1369,7 +1369,7 @@ function openRoom(mode){
   const text=invite();
   if(globalThis.Host?.share)Host.share(text);else if(navigator.share)navigator.share({text}).catch(()=>{});else navigator.clipboard?.writeText(text).then(()=>{const b=$('share');if(b)b.textContent='Đã chép lời mời'},()=>{})
  });
- roomNote()
+ roomNote();blocked()
 }
 function receiveless(){openBox('Chưa chơi online được','<p>Phần hiển thị web của máy đã cũ. '+updateWeb+' rồi thử lại.</p>')}
 function joinRoom(text){
@@ -1378,9 +1378,11 @@ function joinRoom(text){
  if(!Relay.able()){receiveless();return}
  connect(code,false);
  openBox('Vào phòng '+code.slice(0,3)+' '+code.slice(3),'<p id="roomNote" class="center"></p><div class="actions"><button class="secondary" id="cancel">Thôi</button></div>','','room');
- shut=()=>{if(kind!=='net')hangUp()};bind('cancel',close);roomNote();
+ shut=()=>{if(kind!=='net')hangUp()};bind('cancel',close);roomNote();blocked();
  const mine=net;setTimeout(()=>{if(net===mine&&!mine.id&&mine.link.state==='open')roomNote('Chưa thấy ai trong phòng này. Hãy xem lại mã, hoặc nhờ chủ phòng mở lại PoolLab.')},14000)
 }
+// Some guest networks let only web pages through.
+function blocked(){const mine=net;setTimeout(()=>{if(net===mine&&mine&&!mine.id&&mine.link.state==='off')roomNote('Chưa nối được máy chủ. Nếu đang dùng Wi-Fi công ty hoặc quán, hãy thử chuyển sang 4G.')},11000)}
 function roomNote(text){
  const el=$('roomNote');if(!el||!net)return;
  el.textContent=text||({off:'Đang kết nối…',open:net.host?'Đang chờ người chơi thứ hai…':'Đang tìm phòng…',live:'Đã gặp nhau, đang xếp bi…',quiet:'Người kia đang mất mạng…'})[net.link.state]
