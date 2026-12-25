@@ -6,7 +6,9 @@
   'use strict';
   const Relay = globalThis.Relay = {
     // Public test relays. Both are used at once: one may be slow or down.
-    servers: ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'],
+    servers: ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt',
+      // The usual port of the web: also gets through where a guest network shuts the others.
+      'wss://mqtt.eclipseprojects.io:443/mqtt'],
     open: mqtt
   };
   const enc = new TextEncoder(), dec = new TextDecoder();
