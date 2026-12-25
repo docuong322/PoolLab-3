@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#030304">
+<title>PoolLab 3 · Bi-a</title>
+<link rel="stylesheet" href="game.css">
+<link rel="stylesheet" href="spin.css">
+<meta name="description" content="Bi-a góc nhìn người thật: 6, 8, 9, 10 bi, snooker, carom. Đấu với máy hoặc với bạn bè bằng mã phòng.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon/icon-180.png">
+<link rel="icon" type="image/png" href="icon/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PoolLab 3">
+<meta property="og:title" content="PoolLab 3 · Bi-a">
+<meta property="og:description" content="Bi-a góc nhìn người thật. Bấm vào chơi ngay, không cần cài.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://docuong322.github.io/PoolLab-3/">
+<meta property="og:image" content="https://docuong322.github.io/PoolLab-3/icon/anh.jpg">
+<link rel="stylesheet" href="web.css">
+</head>
+<body class="aim">
+<main id="app">
+ <canvas id="world" aria-hidden="true"></canvas>
+ <div id="surface" role="img" aria-label="Bàn bi-a 3D. Vuốt ngang để xoay hướng ngắm, vuốt dọc để cúi xuống hoặc đứng lên, hai ngón để thu phóng."></div>
+ <div id="veil"></div>
+ <div class="brand" aria-label="PoolLab">POOLLAB</div>
+ <div id="score"></div>
+ <div id="corner">
+  <button class="iconbtn" id="sound" aria-label="Âm thanh"></button>
+  <button class="iconbtn" id="menu" data-icon="menu" aria-label="Menu"></button>
+ </div>
+ <nav id="tools" aria-label="Công cụ">
+  <button id="guide" data-icon="aim"><span>Đường ngắm</span></button>
+  <button id="undo" data-icon="undo"><span>Đánh lại</span></button>
+  <button id="replay" data-icon="film" hidden><span>Xem lại</span></button>
+ </nav>
+ <nav id="views" aria-label="Góc nhìn">
+  <button id="walkBtn" data-icon="walk"><span>Đi quanh</span></button>
+  <button id="topBtn" data-icon="top"><span>Từ trên</span></button>
+ </nav>
+ <div id="says" aria-label="Báo trước cú đánh">
+  <button id="callBtn" hidden><span class="callMap"></span><span>Chỉ lỗ</span></button>
+  <button id="pushBtn" data-icon="shield" aria-pressed="false" hidden><span>Push out</span></button>
+  <button id="grantBtn" data-icon="flag" hidden><span>Miễn</span></button>
+  <button id="backBtn" hidden><b>Trả lại</b><small>Đối thủ phải đánh lại</small></button>
+ </div>
+ <div id="stickPad" aria-label="Cần đi bộ quanh bàn"><i></i></div>
+ <div id="ruler" role="slider" tabindex="0" aria-label="Vi chỉnh hướng ngắm" aria-valuemin="-180" aria-valuemax="180" aria-valuenow="0"><i></i><b id="degrees"></b></div>
+ <div id="sideKeys">
+  <button id="headBtn" data-icon="down"><span>Cúi ngắm</span></button>
+  <button id="raise" data-icon="lift" hidden><span>Dựng cơ</span></button>
+  <button id="cueBtn" data-icon="cue" hidden><span>Cơ thường</span></button>
+  <button id="chalkBtn" data-icon="chalk"><span>Bôi lơ</span></button>
+  <button id="spin"><div class="cueball"><i></i></div><span>Áp phê</span></button>
+ </div>
+ <div id="cueMenu" hidden>
+  <button data-cue="play"><b>Cơ thường</b><small>Chính xác, đủ xoáy</small></button>
+  <button data-cue="break"><b>Cơ phá</b><small>Mạnh hơn, ít xoáy</small></button>
+  <button data-cue="jump"><b>Cơ nhảy</b><small>Bi cái bay qua bi cản</small></button>
+ </div>
+ <div id="cuePad" role="slider" tabindex="0" aria-label="Cơ. Kéo xuống rồi đẩy lên để đánh" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <strong id="amount"></strong>
+  <div class="slot"><div id="fill"></div><div class="tip"></div><div id="grip"></div></div>
+  <span id="padHint">Kéo xuống<br>đẩy lên</span>
+ </div>
+ <div id="tray" hidden aria-label="Khay bi"><p>Chạm để thêm, bớt bi</p><div id="trayBalls"></div><button id="trayClear">Dọn hết</button><button id="traySave">Lưu thế</button></div>
+ <div id="waitKeys" hidden>
+  <button data-pace="1" aria-label="Tốc độ thật">1×</button><button data-pace="2" aria-label="Nhanh gấp 2">2×</button><button data-pace="4" aria-label="Nhanh gấp 4">4×</button><button data-pace="8" aria-label="Nhanh gấp 8">8×</button>
+ </div>
+ <button id="approach" data-icon="hit"><span>VÀO CƠ</span></button>
+ <button id="action" hidden></button>
+ <div id="legend" hidden><span>Bi cái</span><span>Bi đích</span><span id="landKey" hidden>Chỗ bi cái rơi</span></div>
+ <div id="film" hidden>
+  <b id="filmTitle">Xem lại</b>
+  <button id="filmPrev" class="step" aria-label="Cú trước"><svg viewBox="0 0 24 24"><path d="M19 5v14L8 12zM5 5h2.500v14H5z" fill="currentColor"/></svg></button>
+  <button id="filmAgain" class="step" data-icon="reload" aria-label="Phát lại"></button>
+  <button id="filmNext" class="step" aria-label="Cú sau"><svg viewBox="0 0 24 24"><path d="M5 5v14l11-7zM16.500 5H19v14h-2.500z" fill="currentColor"/></svg></button>
+  <button data-rate="0.25">0,25×</button><button data-rate="0.5">0,5×</button><button data-rate="1">1×</button><button data-rate="2">2×</button><button data-rate="4">4×</button>
+  <button id="filmSave" data-icon="save" aria-label="Lưu thành video"><span>Lưu</span></button>
+  <button id="filmEnd" class="primary">Xong</button>
+ </div>
+ <section id="home" hidden aria-label="Màn hình chính">
+  <header><div class="logo">POOLLAB</div><span id="homeCoins"></span><i></i>
+   <button class="iconbtn" id="homeReel" data-icon="film" aria-label="Xem lại trận đã đánh"></button>
+   <button class="iconbtn" id="homeRules" data-icon="book" aria-label="Luật chơi"></button>
+   <button class="iconbtn" id="homeSound" aria-label="Âm thanh"></button>
+   <button class="iconbtn" id="homeSet" data-icon="settings" aria-label="Cài đặt"></button>
+  </header>
+  <div id="hero"></div>
+  <div id="cards"></div>
+  <div id="wear" aria-label="Đồ đang dùng"></div>
+ </section>
+ <div id="notice" role="status" aria-live="polite"></div>
+ <div id="saving" hidden role="status"><div><b>Đang lưu video</b><p id="savingText">0%</p><progress id="savingBar" max="1" value="0"></progress><button id="savingStop" class="secondary">Hủy</button></div></div>
+ <p id="noGL">Máy này không bật được đồ họa 3D (WebGL). Hãy cập nhật hệ điều hành hoặc trình duyệt rồi mở lại.</p>
+</main>
+<p id="oldWeb" hidden style="position:fixed;left:12%;right:12%;top:36%;z-index:99;text-align:center;font-size:17px;line-height:1.5">Phần hiển thị web của máy đã quá cũ nên trò chơi chưa mở được.<br>Trên iPhone cần iOS 15 trở lên. Trên Android, hãy vào CH Play, cập nhật <b>Android System WebView</b> và <b>Chrome</b>, rồi mở lại PoolLab.</p>
+<script>
+// Plain old syntax on purpose: this must still run where the game cannot.
+try{new Function('a','return a?.b??0');if(!CSS.supports('inset','0'))throw 0}catch(e){document.getElementById('oldWeb').hidden=false;document.getElementById('app').style.display='none'}
+</script>
+<div id="gallery" hidden>
+ <div id="galleryPad" role="img" aria-label="Vật phẩm 3D. Vuốt để xoay, hai ngón để phóng to."></div>
+ <header><b>Cửa hàng</b><span id="galleryCoins"></span><nav id="galleryTabs" class="seg"></nav><button class="iconbtn" id="galleryClose" aria-label="Đóng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
+ <div id="galleryList"></div>
+ <section id="galleryCard"></section>
+ <p id="galleryHint">Vuốt để xoay, hai ngón để phóng to, chạm đúp để nhìn gần</p>
+</div>
+<div id="shade" hidden><section id="dialog" role="dialog" aria-modal="true" aria-labelledby="title"></section></div>
+<script src="build.js"></script>
+<script src="physics.js"></script>
+<script src="catalog.js"></script>
+<script src="rules.js"></script>
+<script src="net.js"></script>
+<script src="locks.js"></script>
+<script src="cpu.js"></script>
+<script src="academy.js"></script>
+<script src="three.min.js"></script>
+<script src="kit.js"></script>
+<script src="stick.js"></script>
+<script src="table.js"></script>
+<script src="arm.js"></script>
+<script src="balls.js"></script>
+<script src="people.js"></script>
+<script src="cue.js"></script>
+<script src="gear.js"></script>
+<script src="spin.js"></script>
+<script src="camera.js"></script>
+<script src="room3d.js"></script>
+<script src="stage.js"></script>
+<script src="guides.js"></script>
+<script src="room.js"></script>
+<script src="sound.js"></script>
+<script src="bag.js"></script>
+<script src="reel.js"></script>
+<script src="video.js"></script>
+<script src="drill.js"></script>
+<script src="app.js"></script>
+<script src="web.js"></script>
+<div id="turn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="7" y="2.500" width="10" height="19" rx="2.200"/><path d="M10.500 18.800h3"/></svg><b>Xoay ngang điện thoại</b><p>Nếu màn hình không xoay theo, hãy tắt khóa xoay màn hình trong Trung tâm điều khiển.</p></div>
+</body>
+</html>

@@ -1,0 +1,46 @@
+{
+ "id": "./",
+ "name": "PoolLab 3",
+ "short_name": "PoolLab 3",
+ "description": "Bi-a góc nhìn người thật",
+ "lang": "vi",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "display_override": [
+  "fullscreen",
+  "standalone"
+ ],
+ "orientation": "landscape",
+ "background_color": "#030304",
+ "theme_color": "#030304",
+ "categories": [
+  "games"
+ ],
+ "icons": [
+  {
+   "src": "icon/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "icon/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

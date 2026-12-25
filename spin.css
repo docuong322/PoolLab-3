@@ -1,0 +1,130 @@
+/* Keep the editable disc independent of the compact on-table spin button. */
+#dialog.spinPanel {
+ --s-space:clamp(14px,3.6vw,26px);
+ --s-gap:clamp(11px,calc(var(--vh,1vh)*2),22px);
+ --s-ball:min(82vw,calc(calc(var(--vh,1vh)*100) - 356px),510px);
+ display:grid;
+ width:min(100%,590px);
+ padding:var(--s-space);
+ gap:var(--s-gap);
+ grid-template-columns:minmax(0,1fr);
+ grid-template-areas:"heading" "ball" "controls";
+ align-items:center;
+ background:radial-gradient(ellipse at 50% 33%,#2c5362 0%,transparent 59%),
+   linear-gradient(150deg,#182d41 0%,#101d30 78%);
+ box-shadow:inset 0 1px 0 #ffffff0d,0 18px 70px #0009;
+ border-color:#abc8e53b;
+}
+#dialog.spinPanel .dhead {
+ grid-area:heading;
+ position:static;
+ background:none;
+ margin:0;
+ padding:0;
+}
+#dialog.spinPanel .dhead:before {display:none}
+#dialog.spinPanel .dhead h2 {font-size:clamp(21px,calc(var(--vh,1vh)*3.4),27px);line-height:1.2}
+#dialog.spinPanel .dhead button {width:38px;height:38px}
+.spinPanel .spin-visual {
+ grid-area:ball;display:grid;justify-items:center;align-items:center;min-width:0;
+}
+#dialog.spinPanel #pad {
+ position:relative;width:min(100%,var(--s-ball));aspect-ratio:1;
+ border-radius:50%;touch-action:none;cursor:crosshair;isolation:isolate;
+ user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+ box-shadow:0 14px 23px -6px #0009,0 0 0 1px #ffffff20,0 0 32px #77e7ed1a;
+}
+#dialog.spinPanel #pad:focus {outline:none}
+#dialog.spinPanel #pad:focus-visible {outline:2px solid #ffdb59a8;outline-offset:4px}
+#dialog.spinPanel .spin-orb {
+ position:absolute;inset:0;width:100%;height:100%;display:block;
+ overflow:visible;pointer-events:none;
+}
+/* The tip at its true size: 21% of the ball. */
+#dialog.spinPanel .spin-target {
+ position:absolute;pointer-events:none;
+ transform:translate(-50%,-50%);border-radius:50%;width:21%;aspect-ratio:1;
+ background:radial-gradient(#1f6fb3 0 13%,#2b8fd055 15%,#2b8fd03d 78%,#2b8fd08c);
+ border:2.5px solid #17639f;
+ box-shadow:0 0 0 1.5px #ffffffb0,0 3px 9px #0006;
+}
+#dialog.spinPanel #pad.red .spin-target {
+ background:radial-gradient(#fff 0 13%,#ffd23f55 15%,#ffd23f3d 78%,#ffd23f8c);border-color:#ffd23f;box-shadow:0 0 0 1.5px #5e100e,0 3px 9px #0006;
+}
+.spinPanel #sZone {font-size:14px;line-height:1.3;color:#a9e5a0;min-height:2.6em}
+.spinPanel #sZone.red {color:#ff9a8c}
+#dialog.spinPanel #pad.adjusting .spin-target:after {
+ content:"";position:absolute;inset:-18%;border-radius:50%;
+ border:1.5px solid #ffffff70;
+}
+.spinPanel .spin-controls {
+ display:grid;grid-area:controls;min-width:0;gap:var(--s-gap);
+ text-align:center;
+}
+.spinPanel #sHelp {font-size:15px;line-height:1.35;color:#cfdcea;text-wrap:balance}
+.spinPanel .spin-values {display:grid;gap:3px;justify-items:center}
+.spinPanel #sReadout {
+ font-size:clamp(17px,calc(var(--vh,1vh)*2.9),22px);font-weight:700;color:var(--gold,#ffcd42);
+ line-height:1.26;font-variant-numeric:tabular-nums;
+}
+.spinPanel #sEffect {font-size:14px;color:#cedfe9;line-height:1.3}
+.spinPanel .spin-step {
+ display:grid;grid-template-columns:1fr 1fr minmax(68px,1.65fr) 1fr 1fr;
+ gap:clamp(4px,.9vw,8px);
+}
+.spinPanel .spin-step button {
+ min-height:45px;
+ border:1px solid #a7cef433;border-radius:12px;background:#7cafda1c;
+ font-size:14px;color:#eff7ff;font-weight:650;white-space:nowrap;
+ -webkit-touch-callout:none;touch-action:none;
+}
+.spinPanel .spin-step button:active {background:#698fb75c;color:#ffe5a0}
+.spinPanel .spin-step button svg {width:20px;height:20px;pointer-events:none}
+.spinPanel .spin-confirm {display:grid;grid-template-columns:1fr 1.65fr;gap:10px}
+.spinPanel .spin-confirm button {font-size:16px;padding:7px 9px;border-radius:13px;min-height:48px}
+.spinPanel .spin-confirm .primary {font-weight:750}
+@media (orientation:portrait) and (max-height:720px) {
+ #dialog.spinPanel {--s-ball:min(83vw,max(120px,calc(calc(var(--vh,1vh)*100) - 302px)));--s-space:13px;--s-gap:10px}
+ .spinPanel #sHelp {font-size:14px}
+ .spinPanel .spin-step button {min-height:41px}
+ .spinPanel .spin-confirm button {min-height:43px}
+}
+@media (orientation:portrait) and (max-height:510px) {
+ #dialog.spinPanel {--s-ball:min(78vw,max(106px,calc(calc(var(--vh,1vh)*100) - 244px)));--s-space:10px;--s-gap:8px}
+ .spinPanel #sHelp {display:none}
+ .spinPanel #sEffect {display:none}
+}
+@media (orientation:landscape) {
+ #dialog.spinPanel {
+  --s-space:clamp(12px,calc(var(--vh,1vh)*4),30px);
+  --s-gap:clamp(9px,calc(var(--vh,1vh)*3.4),23px);
+  --s-ball:min(calc(var(--vh,1vh)*80),540px);
+  --s-side:clamp(243px,37vw,348px);
+  --s-hgap:clamp(16px,3.2vw,44px);
+  width:min(100%,calc(var(--s-ball) + var(--s-side) + 2 * var(--s-space) + var(--s-hgap) + 2px));
+  grid-template-columns:minmax(0,1fr) var(--s-side);
+  grid-template-rows:auto auto;
+  grid-template-areas:"ball heading" "ball controls";
+  column-gap:var(--s-hgap);
+  background:radial-gradient(ellipse at 29% 44%,#335a6c 0%,transparent 52%),
+   linear-gradient(146deg,#192f44,#101d2e 82%);
+ }
+ #dialog.spinPanel .dhead {align-self:end}
+ .spinPanel .spin-controls {align-self:start;text-align:left}
+ .spinPanel .spin-values {justify-items:start}
+}
+@media (orientation:landscape) and (max-height:374px) {
+ #dialog.spinPanel {--s-space:10px;--s-gap:9px;--s-ball:calc(var(--vh,1vh)*79)}
+ .spinPanel .spin-confirm button,.spinPanel .spin-step button {min-height:40px}
+ .spinPanel #sHelp {font-size:14px}
+}
+@media (orientation:landscape) and (max-height:288px) {
+ #dialog.spinPanel {--s-gap:6px}
+ .spinPanel #sHelp,.spinPanel #sEffect,.spinPanel #sZone {display:none}
+}
+@media (orientation:landscape) and (max-width:525px) {
+ #dialog.spinPanel {--s-side:214px;--s-hgap:10px;--s-space:9px}
+ .spinPanel .spin-step {grid-template-columns:repeat(4,1fr)}
+ .spinPanel .spin-step #center {grid-row:2;grid-column:1/-1;min-height:33px}
+ .spinPanel #sHelp {display:none}
+}

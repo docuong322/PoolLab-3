@@ -1,0 +1,128 @@
+# BẢNG MỞ KHÓA CỦA POOLLAB 3
+#
+# Mỗi món một dòng:   Tên món = mở       ai cũng dùng được ngay
+#                     Tên món = khóa     không ai dùng được
+#                     Tên món = 300      mua bằng 300 xu trong game
+#
+# Sửa trên điện thoại: mở tệp này trên GitHub, bấm hình cây bút,
+# sửa chữ sau dấu =, rồi bấm Commit changes. Khoảng 1 đến 10 phút sau,
+# ai mở lại game trên trang web sẽ thấy đồ mới.
+#
+# Mở riêng cho một người: xin họ "Mã máy" (Cài đặt > Thông tin),
+# rồi thêm một dòng ở mục [Riêng từng máy], ví dụ:
+#     K7P2MX = Predator REVO, Diamond
+#     K7P2MX = tất cả
+
+[Riêng từng máy]
+
+
+[Bàn]
+Aileex 9020 = mở
+Hollywood = 200
+Mit = 350
+Aplus = 450
+Olhausen = 500
+Brunswick Gold Crown = 800
+Min = khóa
+Gabriels = khóa
+Brunswick Gold Crown VI = khóa
+Connelly = khóa
+A.E. Schmidt = khóa
+Rasson = khóa
+Diamond = khóa
+Predator Apex = khóa
+
+[Bộ bi]
+Truyền hình = mở
+Cổ điển = mở
+Aramith Premier = 300
+Ngà cổ = 400
+Kẹo ngọt = 700
+Aramith Pro Cup = khóa
+Cyclop = khóa
+Dynaspheres = khóa
+Cẩm thạch = khóa
+Ngân hà = khóa
+Than hồng = khóa
+
+[Cơ đánh]
+Ngọc Mỹ = mở
+Fury = 250
+O'Min = 400
+Peri = 450
+Viking = 550
+Joss = 600
+Predator 314³ = 700
+McDermott = khóa
+Pechauer = khóa
+Meucci = khóa
+Schon = khóa
+Jacoby = khóa
+Longoni = khóa
+Predator Z³ = khóa
+Katana 12,4 = khóa
+Cuetec Cynergy = khóa
+Mezz Ignite = khóa
+Predator REVO = khóa
+
+[Cơ phá]
+Cơ phá câu lạc bộ = mở
+Peri Break = 600
+Cuetec Breach = khóa
+Mezz Power Break 2 = khóa
+Predator BK Rush = khóa
+
+[Cơ nhảy]
+Cơ nhảy câu lạc bộ = mở
+Mezz Airshooter = 700
+Cuetec Propel = khóa
+Predator Air Rush = khóa
+
+[Không gian]
+Quán PoolLab = mở
+Quán đầu ngõ = 200
+Phòng bi-a gia đình = 500
+Heyball Masters = 700
+Loft gạch đỏ = khóa
+Sân thượng hoàng hôn = khóa
+Hanoi Open = khóa
+Reyes Cup = khóa
+Premier League Pool = khóa
+Carom thế giới = khóa
+
+[Cơ thủ]
+Tuấn Doreamon = mở
+Hoàng Star = 800
+Kiên Bắp Rang = khóa
+Anh Ba Đô = khóa
+Chú Tư Xiếc = khóa
+Jack Búa Tạ = khóa
+Leo Băng Giá = khóa
+Kiệt Kín Kẽ = khóa
+Chị Nắng = khóa
+Kẹo Dừa = 500
+Mây Lãng Tử = khóa
+Sóc Nhảy = mở
+Pháo Đại = 400
+Hổ Giấy = khóa
+Kem Dâu = mở
+Thiên Nga = khóa
+Trăng Khuyết = khóa
+Gấu Bông = khóa
+Phong Lốc = khóa
+Khải Thước = mở
+Lam Sương = mở
+Long Sấm = khóa
+Đăng Nhím = khóa
+Vy Chớp = mở
+My Mèo = mở
+Sơn Kính = mở
+Dũng Râu = mở
+Bảo Béo = mở
+Tí Còi = mở
+Bạn = mở
+Tèo Cờ Lê = khóa
+Minh Quân = mở
+Hoàng Bách = mở
+Thảo Linh = mở
+Ngọc Hân = mở

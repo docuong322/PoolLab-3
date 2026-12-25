@@ -1,0 +1,4 @@
+/* Only in the web edition. */
+#install{position:absolute;left:calc(var(--l) + 20px);bottom:calc(var(--b) + 76px);z-index:3;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(41% - 22px);padding:6px 6px 6px 14px;border-radius:16px;background:#17171bf5;border:1px solid #e9bf5766;box-shadow:0 8px 30px #000a;font-size:13px;line-height:1.35}
+#install svg{display:inline-block;width:17px;height:17px;vertical-align:-3px;color:var(--gold)}#install .secondary{flex:none;min-height:38px;padding:6px 14px}#install .iconbtn{flex:none;width:36px;height:36px}
+@media (orientation:portrait){#install{max-width:calc(100% - 40px)}}

@@ -1,0 +1,37 @@
+<img src="icon/icon-192.png" width="96" align="left" alt="">
+
+# PoolLab 3
+
+Bi-a góc nhìn người thật. Đấu với máy, chơi hai người trên một máy, hoặc mời bạn bè bằng mã phòng.
+
+**Chơi ngay: https://docuong322.github.io/PoolLab-3/**
+
+## Cài lên máy
+
+| Máy | Cách làm |
+| --- | --- |
+| iPhone, iPad | Mở link trên bằng **Safari**, bấm **Chia sẻ**, chọn **Thêm vào MH chính**. Mở PoolLab 3 từ màn hình chính để chơi toàn màn hình. Cần iOS 15 trở lên. |
+| Android | Mở link bằng Chrome rồi bấm **Cài đặt**, hoặc tải [APK](https://github.com/docuong322/PoolLab-3/releases/latest/download/PoolLab-3.apk). |
+| Máy tính | Mở link bằng trình duyệt. |
+
+Chơi ngang màn hình. Trên iPhone, gạt nút rung sang chế độ có chuông thì mới nghe được tiếng.
+
+## Chơi hai máy
+
+Một người vào **Online**, bấm **Tạo phòng** rồi **Gửi mã**. Người kia bấm vào link nhận được là vào phòng, hoặc mở **Online** và nhập mã. iPhone và Android chơi chung được. Lỡ thoát hoặc mất mạng thì mở lại trong 30 phút để đánh tiếp.
+
+## Bảng mở khóa
+
+Đồ nào mở, đồ nào khóa, đồ nào mua bằng xu nằm trong [`tu-do.txt`](tu-do.txt). Cách sửa ghi ở đầu tệp đó.
+
+## Quyền riêng tư
+
+Không cần tài khoản, không có quảng cáo. Ván đấu, thiết lập và xu chỉ lưu trên máy của người chơi. Khi chơi online, tên tự đặt và các cú đánh được mã hóa bằng mã phòng rồi gửi qua máy chủ trung chuyển.
+
+## Nguồn
+
+- [three.js](https://threejs.org), giấy phép MIT.
+- Ảnh gỗ, sàn, đá, kim loại và bầu trời từ HDRI Haven, Texture Haven và CC0 Textures, giấy phép CC0.
+- Khuôn mặt, da và tóc dựng từ mẫu mở [MakeHuman](https://static.makehumancommunity.org), giấy phép CC0.
+- Tên, trình độ và lối đánh của các cơ thủ là hư cấu.
+- Tên hãng cơ, hãng bàn và giải đấu thuộc về chủ sở hữu. PoolLab không liên kết với các bên này.
