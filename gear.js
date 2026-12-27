@@ -1,7 +1,7 @@
 /* Balls, cue and the player's arm. Motion is in the cloth's XZ plane. */
 (() => {
   'use strict';
-  const PI = Math.PI, {mix, smooth, rate} = Ease;
+  const PI = Math.PI, {mix, smooth, rate, clamp} = Ease;
   // Three lamps in a row over the length of the table, each 2w by 2d.
   const LAMP = {x: 500, z: 250, y: 400, gap: 262, w: 112, d: 58};
   // Compose the spin at each physical sub-step so the prints keep the correct
@@ -259,7 +259,7 @@
     const blank = new T.DataTexture(new Uint8Array([70, 62, 54, 255]), 1, 1); blank.needsUpdate = true; air.probe.value = blank; air.range.value = .5;
     const wear = (m, item) => { const k = skinOf(item); m.uniforms.map.value = k.map; m.uniforms.strip.value = k.strip; };
     const skin = skinOf(Catalog.cues.play.ngocmy);
-    const lacquer = extra => new T.ShaderMaterial({transparent: true, vertexShader: ballVertex, fragmentShader: CueArt.fragment, extensions: {derivatives: true}, uniforms: {map: {value: skin.map}, strip: {value: skin.strip}, opacity: {value: 1}, haze: {value: 1}, cut: {value: 0}, ...air, lamp: shared.lamp, lampY: shared.lampY, ...extra}});
+    const lacquer = extra => new T.ShaderMaterial({transparent: true, vertexShader: ballVertex, fragmentShader: CueArt.fragment, extensions: {derivatives: true}, uniforms: {map: {value: skin.map}, strip: {value: skin.strip}, opacity: {value: 1}, haze: {value: 1}, cut: {value: 0}, clear: {value: 0}, ...air, lamp: shared.lamp, lampY: shared.lampY, ...extra}});
     // Lacquer under a long lamp: the highlight is a streak along the shaft.
     const stick = new T.Mesh(lathe, lacquer());
     stick.name = 'Cue';
@@ -274,7 +274,8 @@
       c.fillStyle = a; c.fillRect(0, 0, 64, 128);
     });
     const line = new T.Mesh(new T.PlaneGeometry(1, 1).translate(0, .5, 0).rotateX(-PI / 2), flat(rod));
-    const arm = createArm(T);
+    const arm = createArm(T); let tall = null; // the hand on its fingertips, made when first needed
+    const tip5 = new T.Mesh(new T.PlaneGeometry(76, 60).rotateX(-PI / 2), flat(blob, .6)); tip5.renderOrder = 1; tip5.visible = false; holder.add(tip5);
     const pool = new T.Mesh(new T.PlaneGeometry(230, 96).rotateX(-PI / 2), flat(kit.paint(256, 128, c => {
       const shape = document.createElement('canvas'); shape.width = 256; shape.height = 128; const d = shape.getContext('2d'); d.fillStyle = 'rgba(0,0,0,.72)';
       d.beginPath(); d.moveTo(0, 34); d.lineTo(150, 44); d.lineTo(214, 30); d.lineTo(224, 70); d.lineTo(168, 92); d.lineTo(0, 78); d.closePath(); d.fill();
@@ -297,7 +298,7 @@
     holder.add(stick, line, arm, pool);
 
     let slope = .03, lift = 0, squash = 1, seat = r;
-    const hand = {align: 0, show: 0, arm: 0, chalk: 0, thin: 0};
+    const hand = {align: 0, show: 0, arm: 0, chalk: 0, thin: 0, back: 40, hold: {flat: 1, stand: 0, rest: 0}};
     const tip = new T.Vector3(), dir = new T.Vector3(), spareTip = new T.Vector3(), spareDir = new T.Vector3();
     const spot = new T.Vector3(), lean = new T.Vector3(), roam = new T.Vector3(), twist = new T.Quaternion();
     // Rubbing the chalk in front of the eyes. Works in camera space.
@@ -345,15 +346,15 @@
       let busy = hand.chalk > 0 || unsettled > .004;
       const visible = c && hand.show > .015;
       stick.visible = line.visible = visible; arm.visible = pool.visible = c && hand.arm > .015;
-      if (!c) { chalk.visible = cloud.visible = false; if (fist) fist.visible = false; return busy; }
-      const kind = kinds[o.shot.kind] ? o.shot.kind : 'play';
+      if (!c) { if (tall) tall.visible = tip5.visible = false; if (mine) mine.group.visible = false; chalk.visible = cloud.visible = false; if (fist) fist.visible = false; return busy; }
+      const kind = clubOf(o.shot);
       const item = o.club || Catalog.cues[kind][Catalog.first(kind)];
       if (visible && stick.userData.item !== item) {
         stick.userData.item = item;
         wear(stick.material, item); stick.scale.y = kinds[kind].long;
       }
       const want = o.cueAt ? {slope} : PoolStick.pose(c, s, o.shot, o.gap, r);
-      slope = Number.isFinite(slope) ? slope + (want.slope - slope) * k : want.slope || .03;
+      slope = Number.isFinite(slope) ? Math.tan(Math.atan(slope) + (Math.atan(want.slope) - Math.atan(slope)) * k) : want.slope || .03;
       if (Math.abs(want.slope - slope) > .0005) busy = true;
       const p = PoolStick.pose(c, s, o.shot, o.gap, r, slope), {ax, az} = p;
       seat = p.base;
@@ -379,6 +380,7 @@
       hand.thin += (hides - hand.thin) * rate(o.dt, .09);
       const w = chalking(o, camera);
       stick.material.uniforms.haze.value = 1 - w;
+      stick.material.uniforms.clear.value = a * smooth(.55, 1.15, slope);
       stick.position.copy(tip);
       stick.quaternion.setFromUnitVectors(up, dir);
       stick.material.uniforms.opacity.value = (o.armShow || hand.arm > .3 ? 1 : smooth(0, .5, hand.show)) * (1 - .8 * hand.thin * (1 - a));
@@ -387,10 +389,35 @@
       line.rotation.y = PI / 2 - o.shot.angle;
       line.scale.set(16, 1, p.reach);
       line.material.opacity = a * smooth(.55, 1, hand.show) * (1 - .8 * smooth(110, 45, camera.position.y));
+      // One support goes before the next one comes.
+      const h = support(c, p, o.shot), hold = hand.hold;
+      for (const n of ['flat', 'stand', 'rest']) {
+        const to = h.kind === n && ['flat', 'stand', 'rest'].every(q => q === n || hold[q] < .06) ? 1 : 0;
+        hold[n] = Math.abs(to - hold[n]) < .004 ? to : hold[n] + (to - hold[n]) * rate(o.dt, to ? .10 : .06); if (hold[n] !== to || !hold[h.kind]) busy = true;
+      }
+      const flatShow = hand.arm * hold.flat, tallShow = hand.arm * hold.stand, restShow = hand.arm * hold.rest * a;
+      arm.visible = pool.visible = c && flatShow > .015;
+      if (h.kind === 'stand' && !tall && (tall = createArm(T, 'stand', 7))) { tall.renderOrder = 1.5; tall.rotation.order = 'YXZ'; tall.visible = false; holder.add(tall); tip5.visible = false; }
+      if (h.kind === 'stand' && !tall) busy = true;
+      if (tall) {
+        tall.visible = tip5.visible = tallShow > .015;
+        if (tall.visible) {
+          const q = h.kind === 'stand' ? h : hand.last || h; hand.last = q; hand.back += (q.back - hand.back) * k; if (Math.abs(q.back - hand.back) > .2) busy = true;
+          const gone = (1 - tallShow) * 170 + (1 - a) * 90, x = c.x - ax * hand.back - az * p.side, z = c.y - az * hand.back + ax * p.side;
+          tall.position.set(x - ax * gone * .6 + az * gone * .8, q.floor + gone * .35, z - az * gone * .6 - ax * gone * .8); tall.rotation.y = -o.shot.angle - PI / 2;
+          const u = tall.material.uniforms, high = Math.max(.72, Math.min(1.32, (p.base + hand.back * slope - q.floor - 3.4) / 41)); u.press.value += (high - u.press.value) * k; u.bend.value = u.elbow.value = 0; u.veil.value = 1; u.ball.value.set(c.x, r, c.y, 1);
+          tip5.position.set(tall.position.x - ax * -14 + az * 20, q.floor + .2, tall.position.z - az * -14 - ax * 20); tip5.material.opacity = .62 * tallShow * tallShow;
+        }
+      }
+      if (h.kind === 'rest' && !mine) mine = makeRest();
+      if (mine) {
+        const q = h.kind === 'rest' ? h : hand.lastRest || h; hand.lastRest = q; const gone = (1 - restShow) * 260, w = o.shot.angle + .13, d = [-Math.cos(w), .035, -Math.sin(w)];
+        mine.group.visible = hand.arm * hold.rest > .015;
+        if (mine.group.visible) setRest(mine, [q.x + d[0] * gone, 0, q.z + d[2] * gone], d, q.tall, 1);
+      }
       if (arm.visible) {
         // The bridge sits 86 units behind the ball, on the rail if need be.
-        // For a steep cue the hand comes closer and stands on its fingertips.
-        const steep = smooth(.3, .68, slope), back = mix(86 + 20 * (1 - smooth(50, 95, p.edge)), 54, steep), hx = c.x - ax * back - az * p.side, hz = c.y - az * back + ax * p.side;
+        const steep = 0, back = 86 + 20 * (1 - smooth(50, 95, p.edge)), hx = c.x - ax * back - az * p.side, hz = c.y - az * back + ax * p.side;
         const over = Math.max(-hx, hx - 1000, -hz, hz - 500) + 26;
         // Under a level cue the hand lies flatter, on the rail nearly as flat as
         // a palm, so that no finger ever sinks into the wood.
@@ -400,7 +427,7 @@
         const rest = Math.max(floor, high - 16);
         lift += (rest - lift) * k;
         if (Math.abs(rest - lift) > .05 || Math.abs(Math.max(.3, Math.min(1, (high - floor) / 16)) - squash) > .004) busy = true;
-        const gone = 1 - hand.arm, slip = (1 - a) * (100 + 14 * steep) + gone * 190, off = (1 - a) * 10;
+        const gone = 1 - flatShow, slip = (1 - a) * (100 + 14 * steep) + gone * 190, off = (1 - a) * 10;
         arm.position.set(hx - ax * slip + az * off, lift - gone * 26, hz - az * slip - ax * off);
         arm.rotation.y = -o.shot.angle - PI / 2; arm.rotation.x = -.5 * steep;
         const bend = Math.max(mix(.75, 1.05, low), steep), turnBy = .8 * bend;
@@ -420,16 +447,25 @@
         pool.rotation.y = arm.rotation.y + turnBy; pool.scale.x = 1 + .3 * bend;
         const m = -50 - 28 * pool.scale.x * Math.cos(turnBy), n = 13 + 28 * pool.scale.x * Math.sin(turnBy);
         pool.position.set(arm.position.x - az * m - ax * n, .2 + 19.6 * smooth(0, 30, over), arm.position.z + ax * m - az * n);
-        pool.material.opacity = hand.arm * (1 - .85 * arm.material.uniforms.veil.value) * (1 - .8 * steep) * Math.max(0, 1 - Math.abs(lift - 20 * smooth(0, 30, over)) / 30);
+        pool.material.opacity = flatShow * (1 - .85 * arm.material.uniforms.veil.value) * (1 - .8 * steep) * Math.max(0, 1 - Math.abs(lift - 20 * smooth(0, 30, over)) / 30);
       }
       return busy;
     }
     // A pocketed ball runs over the edge, drops and rattles in the leather.
     function fall(dt) {
       for (let i = drops.length - 1; i >= 0; i--) {
-        const d = drops[i], hole = Physics.pockets[d.pocket]; // none: it left the table
+        const d = drops[i], hole = Physics.holes[d.pocket]; // none: it left the table
         const n = Math.max(1, Math.ceil(dt / .004)), h = dt / n;
         for (let j = 0; j < n; j++) {
+          if (hole && !d.over) {
+            // Still on the cloth of the shelf: it rolls on until its middle is past the slate.
+            const dx = hole.x - d.x, dy = hole.y - d.y, l = Math.hypot(dx, dy) || 1, v = Math.max(110, Math.hypot(d.vx, d.vy));
+            if (l > hole.r) {
+              const k = Math.min(1, h * 26), ux = d.vx / v * (1 - k) + dx / l * k, uy = d.vy / v * (1 - k) + dy / l * k, w = v / (Math.hypot(ux, uy) || 1);
+              d.vx = ux * w; d.vy = uy * w; d.rx = d.vx; d.ry = d.vy; d.x += d.vx * h; d.y += d.vy * h; spinStep(d, h, r); continue;
+            }
+            d.over = true;
+          }
           d.vz -= 3862 * h;
           d.x += d.vx * h; d.y += d.vy * h; d.z += d.vz * h;
           if (!hole) { spinStep(d, h, r); continue; }
@@ -446,7 +482,8 @@
       }
     }
     // Cues of the people at the table, and the mechanical bridge for far balls.
-    const lent = []; let bridge = null;
+    const lent = []; let bridge = null, mine = null; // lết of the others, and one's own
+    const clubOf = shot => kinds[shot.kind] && Catalog.cues[shot.kind] ? shot.kind : 'play';
     function lend(held, o) {
       while (lent.length < held.length) {
         const m = new T.Mesh(lathe, lacquer({haze: {value: 0}})); m.frustumCulled = false; m.renderOrder = 1.9; lent.push(m); holder.add(m);
@@ -454,23 +491,72 @@
       let rest = null;
       lent.forEach((m, i) => {
         const h = held[i]; m.visible = !!h?.on; if (!m.visible) return;
-        const kind = h.turn && kinds[o.shot.kind] ? o.shot.kind : 'play', item = h.club || Catalog.cues[kind][Catalog.first(kind)];
+        const kind = h.turn ? clubOf(o.shot) : 'play', item = h.club || Catalog.cues[kind][Catalog.first(kind)];
         if (m.userData.item !== item) { m.userData.item = item; wear(m.material, item); }
         m.scale.y = kinds[kind].long; m.position.set(...h.tip); m.quaternion.setFromUnitVectors(up, dir.set(...h.dir)); rest = rest || h.rest;
       });
-      if (rest && !bridge) {
-        const b = kit.batch(); b.add(new T.CylinderGeometry(3, 3.6, 470, 12), '#c39a5c', 0, 0, 0); b.box(46, 3, 5, '#1c1c1f', 0, -236, 3); for (const x of [-18, -6, 6, 18]) b.box(3, 5, 13, '#c9a54a', x, -236, 8);
-        bridge = new T.Mesh(b.geometry(), new T.MeshLambertMaterial({vertexColors: true})); bridge.frustumCulled = false; holder.add(bridge);
+      if (rest) { bridge ||= makeRest(); setRest(bridge, rest.a, rest.dir, rest.tall, 1); }
+      if (bridge) bridge.group.visible = !!rest;
+    }
+    /* The mechanical bridge: a brass head with notches for the cue on the end of an old house
+       cue. Flat it carries a level cue; stood on its side it carries a steep one. */
+    const TALL = 38; // height of the notch when the head stands on its side
+    function makeRest() {
+      const shape = new T.Shape(), top = 15.4, dip = 5.2, half = 21;
+      shape.moveTo(-half, 0); shape.lineTo(-half + 7, 0); shape.quadraticCurveTo(-8, 6.4, 0, 6.4); shape.quadraticCurveTo(8, 6.4, half - 7, 0); shape.lineTo(half, 0);
+      // The side has a notch of its own, for the cue of a raised shot.
+      shape.quadraticCurveTo(half + 1.2, 2.6, half, 4.4); shape.quadraticCurveTo(half - 5.6, 7.6, half, 10.8); shape.quadraticCurveTo(half + .9, 13, half - 1.2, top);
+      for (const x of [13.2, 0, -13.2]) { shape.lineTo(x + 4.3, top); shape.bezierCurveTo(x + 3.2, top - dip * 1.25, x - 3.2, top - dip * 1.25, x - 4.3, top); }
+      shape.lineTo(-half + 1.2, top); shape.quadraticCurveTo(-half - .9, 13, -half, 10.8); shape.quadraticCurveTo(-half + 5.6, 7.6, -half, 4.4); shape.quadraticCurveTo(-half - 1.2, 2.6, -half, 0);
+      const plate = new T.ExtrudeGeometry(shape, {depth: 1.5, curveSegments: 14, bevelEnabled: true, bevelSize: .55, bevelThickness: .55, bevelSegments: 3, bevelOffset: -.55}).translate(0, 0, -.75);
+      const brass = new T.MeshPhongMaterial({color: 0xd8a34a, specular: 0xffe7b0, shininess: 60, emissive: 0x3a2408, side: T.DoubleSide});
+      const head = new T.Group(), turned = new T.Group();
+      turned.add(new T.Mesh(plate, brass));
+      const collar = new T.Mesh(new T.LatheGeometry([[0, -3], [3.1, -3], [3.4, -1.5], [3.4, 1.2], [4.2, 2.2], [4.2, 5], [3.5, 6.2], [3.5, 17], [3.9, 17.6], [3.9, 20.4], [3.2, 21]].map(([x, y]) => new T.Vector2(x, y)), 22), brass);
+      const rod2 = new T.Mesh(lathe, lacquer({haze: {value: 0}}));
+      wear(rod2.material, {id: 'rest', name: 'Lết', look: {wood: ['#3a2113', '#5a351d', '#7a4b28'], points: ['#c9a24a'], ring: '#c9a24a', joint: '#b8923f', ferrule: '#c9a24a', shaft: '#d9b47c', wrap: 'none', wrapColor: '#222'}});
+      const dark = new T.Mesh(new T.PlaneGeometry(1, 1).translate(0, .5, 0).rotateX(-PI / 2), flat(rod, .7));
+      const spread = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), flat(blob, .5));
+      dark.renderOrder = spread.renderOrder = 1; rod2.renderOrder = 1.8;
+      head.add(turned, collar, rod2); const group = new T.Group(); group.add(head, dark, spread);
+      group.traverse(m => { m.frustumCulled = false; }); holder.add(group);
+      return {group, head, turned, collar, rod: rod2, dark, spread, brass};
+    }
+    // a: where the cue lies on it, d: along its own cue towards the hand that holds it.
+    function setRest(m, a, d, tall, show) {
+      const w = Math.atan2(d[0], d[2]), high = tall ? 21 : 8.4, rise = Math.max(.02, d[1] / Math.hypot(d[0], d[2]));
+      m.group.position.set(a[0], .3, a[2]); m.group.rotation.y = w;
+      m.turned.rotation.z = tall ? PI / 2 : 0; m.turned.position.set(tall ? 8 : 0, tall ? 21.4 : 0, 0);
+      spot.set(0, rise, 1).normalize();
+      m.collar.position.set(0, high, 0); m.collar.quaternion.setFromUnitVectors(up, spot);
+      m.rod.position.set(0, high, 0).addScaledVector(spot, 14); m.rod.quaternion.copy(m.collar.quaternion); m.rod.scale.set(1.06, .94, 1.06);
+      m.dark.position.set(0, -.12, 2); m.dark.rotation.y = PI; m.dark.scale.set(15, 1, 230); m.spread.position.set(0, -.1, 0); m.spread.scale.set(58, 1, 16);
+      m.group.visible = show > .01;
+    }
+    /* What carries the front of the cue: a hand flat on the cloth or the rail, under a raised
+       cue a hand that stands on its fingertips, or the mechanical bridge where no hand gets to.
+       back: how far behind the ball that is, floor: what it stands on. */
+    const STAND = 44;
+    function support(c, p, shot) {
+      const held = !shot.flat && PoolStick.range(c, shot.angle, shot.kind), raised = p.slope > .42;
+      const at = back => { const x = c.x - p.ax * back - p.az * p.side, z = c.y - p.az * back + p.ax * p.side; return {x, z, out: Math.max(-x, x - 1000, -z, z - 500), y: p.base + back * p.slope}; };
+      if (held && held.rest) {
+        const tall = p.slope > .3, back = tall ? clamp((TALL + 3 - p.base) / p.slope, 22, 120) : 78, h = at(back);
+        return {kind: 'rest', tall, back, ...h, floor: 0};
       }
-      if (bridge) bridge.visible = !!rest;
-      if (rest) { const {a, dir: d} = rest; bridge.quaternion.setFromUnitVectors(up, dir.set(...d)); bridge.position.set(a[0] + d[0] * 236, 6 + d[1] * 236, a[2] + d[2] * 236); }
+      if (!raised) { const back = 86 + 20 * (1 - smooth(50, 95, p.edge)), h = at(back); return {kind: 'flat', back, ...h, floor: 19.8 * smooth(0, 30, h.out + 26)}; }
+      let best = null;
+      for (let back = 23; back <= 124; back += 1.5) {
+        const h = at(back), floor = h.out > 9 ? 19.8 : 0, off = Math.abs(h.y - floor - STAND) + (h.out > -9 && h.out < 14 ? 7 : 0) + back * .04;
+        if (!best || off < best.off) best = {kind: 'stand', back, ...h, floor, off};
+      }
+      return best;
     }
     // The cue lying on the line of the shot, and where the hand below it goes.
     function lineOf(c, s, o) {
       if (!c) return null;
-      const p = PoolStick.pose(c, s, o.shot, o.gap, r), steep = smooth(.3, .68, p.slope), back = mix(86 + 20 * (1 - smooth(50, 95, p.edge)), 54, steep), hx = c.x - p.ax * back - p.az * p.side, hz = c.y - p.az * back + p.ax * p.side;
-      const over = Math.max(-hx, hx - 1000, -hz, hz - 500) + 26, gone = Math.hypot(c.x - p.x, c.y - p.z);
-      return {angle: o.shot.angle, ball: [c.x, r, c.y], tip: [p.x, p.y, p.z], dir: [p.ux, p.uy, p.uz], long: length * (kinds[o.shot.kind] || kinds.play).long, back, under: [hx, p.y + p.slope * (back - gone), hz], floor: 19.8 * smooth(0, 30, over)};
+      const p = PoolStick.pose(c, s, o.shot, o.gap, r), h = support(c, p, o.shot);
+      return {angle: o.shot.angle, ball: [c.x, r, c.y], tip: [p.x, p.y, p.z], dir: [p.ux, p.uy, p.uz], long: length * (kinds[o.shot.kind] || kinds.play).long, back: h.back, under: [h.x, h.y, h.z], floor: h.floor, hold: h.kind, tall: !!h.tall};
     }
     function update(s, o, camera, held = []) {
       lend(held, o);
@@ -489,10 +575,13 @@
     }
     // Makes the chalk hand in small steps between frames. True when ready.
     function prepare(ms) {
-      if (fist) return true;
-      fist = createArm(T, true, ms);
+      if (fist) {
+        if (!tall && (tall = createArm(T, 'stand', ms))) { tall.renderOrder = 1.5; tall.rotation.order = 'YXZ'; tall.visible = false; holder.add(tall); }
+        return !!tall;
+      }
+      fist = createArm(T, 'chalk', ms);
       if (fist) { fist.visible = false; holder.add(fist); }
-      return !!fist;
+      return false;
     }
     return {update, line: lineOf, air(a) { air.probe.value = a?.probe || blank; air.range.value = a?.probe ? a.range : .5; }, lacquer, wear, prepare, drops, get slope() { return slope; }, get base() { return seat; },
       dispose() {
@@ -502,7 +591,7 @@
         for (const m of materials.values()) m.dispose();
         for (const m of skinMaps.values()) m.dispose();
         for (const s of Object.values(skins)) { s.map.dispose(); s.strip.dispose(); } blank.dispose();
-        fist?.material.dispose(); for (const m of lent) m.material.dispose(); bridge?.geometry.dispose(); bridge?.material.dispose();
+        fist?.material.dispose(); for (const m of lent) m.material.dispose(); for (const m of [bridge, mine]) if (m) m.group.traverse(n => { if (n.geometry && n.geometry !== lathe) n.geometry.dispose(); n.material?.dispose(); }); tall?.material.dispose(); tip5.geometry.dispose(); tip5.material.dispose();
         for (const m of [dim, faint, chalk.material, cloud.material, stick.material, line.material, pool.material, arm.material]) { m.map?.dispose(); m.dispose(); }
       }};
   }

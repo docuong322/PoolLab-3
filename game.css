@@ -59,8 +59,8 @@ svg{display:block;flex:none;width:1.4em;height:1.4em}
 #views{position:absolute;left:calc(var(--l) + 10px);bottom:calc(var(--b) + 57px);display:flex;flex-direction:column;gap:4px;transition:opacity .25s}
 #tools button,#views button,#says>button:not(#backBtn),#sideKeys button{flex-direction:column;gap:3px;width:64px;white-space:nowrap;font-size:10.5px;font-weight:500;color:#e2dfd6;text-shadow:0 1px 3px #000;line-height:1.1}
 #tools svg,#views svg,#says svg,#sideKeys svg{width:38px;height:38px;padding:8px;border-radius:50%;background:var(--glass);border:1px solid var(--line)}
-#tools button.active,#says button.active{color:var(--gold)}
-#tools button.active svg,#says button.active svg{border-color:#e9bf5799}
+#tools button.active,#says button.active,#views button.active{color:var(--gold)}
+#tools button.active svg,#says button.active svg,#views button.active svg{border-color:#e9bf5799}
 #tray{position:absolute;right:calc(var(--r) + 10px);top:calc(var(--t) + 54px);width:124px;display:flex;flex-wrap:wrap;gap:6px;padding:8px;border-radius:14px;background:#101013e6;border:1px solid var(--line)}
 #tray p{margin:0;width:100%;font-size:11px;line-height:1.25;text-align:center;color:var(--muted)}
 #trayBalls{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;width:100%}
@@ -77,6 +77,14 @@ svg{display:block;flex:none;width:1.4em;height:1.4em}
 #waitKeys button{height:40px;min-width:46px;border-radius:11px;font-size:14px;color:#d9d5c8;font-variant-numeric:tabular-nums}
 #waitKeys .selected{color:#14110a;background:var(--gold)}
 /* One column beside the cue: the middle of the screen belongs to the shot. */
+/* Slope of a raised cue: a scale beside the keys, crossed out where the arm does not reach. */
+#tilt{position:absolute;right:calc(var(--r) + var(--pad-w) + 84px);bottom:calc(var(--b) + 14px);width:56px;height:min(214px,52vh);display:flex;flex-direction:column;align-items:center;gap:7px;touch-action:none;cursor:ns-resize;text-shadow:0 1px 3px #000}
+#tilt[hidden]{display:none}
+#tilt b{font-size:17px;color:var(--gold);font-variant-numeric:tabular-nums}
+#tilt small{font-size:10.5px;color:#e2dfd6;white-space:nowrap}
+#tilt i{position:relative;flex:1;width:26px;border-radius:13px;border:1px solid var(--line);background:linear-gradient(to top,#e9bf5766 var(--at,40%),#0b0b0dcc var(--at,40%));overflow:visible}
+#tilt i:before{content:"";position:absolute;left:-1px;right:-1px;top:-1px;bottom:var(--top,100%);border-radius:13px 13px 0 0;background:repeating-linear-gradient(135deg,#ff5b4a55 0 3px,#20090799 3px 8px)}
+#tilt i:after{content:"";position:absolute;left:50%;bottom:var(--at,40%);width:38px;height:12px;margin:0 0 -6px -19px;border-radius:6px;background:linear-gradient(#ffe9a8,#c9952f);box-shadow:0 1px 5px #000a}
 #sideKeys{position:absolute;right:calc(var(--r) + var(--pad-w) + 12px);bottom:calc(var(--b) + 12px);display:flex;flex-direction:column;gap:4px;align-items:center}
 /* A key with a ball under it lets the ball be seen. */
 .thin{opacity:.34!important}#sideKeys .thin,#tools .thin,#views .thin,#says .thin,.iconbtn.thin{opacity:.42!important}
@@ -201,15 +209,15 @@ body.home #app>*:not(#world):not(#surface):not(#veil):not(#home):not(#notice){di
 .wact .primary svg{width:1.2em;height:1.2em}
 .swatch .auto{width:auto;border-radius:16px;padding:0 11px;font-size:12.5px;background:#ffffff14}
 /* What is on screen follows what the player can do. */
-body:not(.walk) #stickPad,body:not(.walk):not(.view):not(.look) #approach,body.film #tools,body.film #views,body.film #stickPad,body.film #notice,body.walk #cuePad,body.walk #ruler,body.walk #sideKeys,body.view #cuePad,body.view #ruler,body.view #sideKeys,
+body:not(.walk) #stickPad,body:not(.walk):not(.view):not(.look) #approach,body.film #tools,body.film #walkBtn,body.film #topBtn,body.film #stickPad,body.film #notice,body.walk #cuePad,body.walk #ruler,body.walk #sideKeys,body.view #tilt,body.top #tilt,body.edit #tilt,body.busy #tilt,body.view #cuePad,body.view #ruler,body.view #sideKeys,
 body.busy #approach,body.top #headBtn,body.edit #cuePad,body.edit #ruler,body.edit #sideKeys,body.top #chalkBtn,body.top #raise,body.look #cuePad,body.look #ruler,body.look #sideKeys,body.edit #guide{display:none}
 body.walk #guide,body.walk #undo,body.view #guide,body.view #undo{display:none}
 body.busy:not(.walk) #cuePad,body.busy:not(.walk) #ruler,body.busy:not(.walk) #sideKeys{opacity:0;pointer-events:none}
 body.busy #tools button{opacity:.55}
 body.walk #views{left:calc(var(--l) + 164px);bottom:calc(var(--b) + 14px);flex-direction:row}
-body.view #views,body.look #views{bottom:calc(var(--b) + 12px)}
+body.view #views,body.look #views,body.film #views{bottom:calc(var(--b) + 12px)}
 body.top #ruler{width:118px;left:calc(var(--l) + 10px)}
-body.pulling #sideKeys,body.pulling #tools,body.pulling #views,body.pulling #says,body.pulling #ruler{opacity:.25}
+body.pulling #sideKeys,body.pulling #tilt,body.pulling #tools,body.pulling #views,body.pulling #says,body.pulling #ruler{opacity:.25}
 #tools,#sideKeys{transition:opacity .25s}
 
 #shade{position:fixed;inset:0;z-index:20;display:grid;place-items:center;grid-template:minmax(0,1fr)/minmax(0,1fr);background:#000a;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);

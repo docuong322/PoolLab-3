@@ -39,6 +39,7 @@
   <button id="replay" data-icon="film" hidden><span>Xem lại</span></button>
  </nav>
  <nav id="views" aria-label="Góc nhìn">
+  <button id="autoBtn" data-icon="auto" aria-pressed="true" hidden><span>Tự xoay</span></button>
   <button id="walkBtn" data-icon="walk"><span>Đi quanh</span></button>
   <button id="topBtn" data-icon="top"><span>Từ trên</span></button>
  </nav>
@@ -57,10 +58,12 @@
   <button id="chalkBtn" data-icon="chalk"><span>Bôi lơ</span></button>
   <button id="spin"><div class="cueball"><i></i></div><span>Áp phê</span></button>
  </div>
+ <div id="tilt" role="slider" tabindex="0" aria-label="Độ dốc của cơ" aria-valuemin="20" aria-valuemax="74" aria-valuenow="38" hidden><b></b><i></i><small></small></div>
  <div id="cueMenu" hidden>
   <button data-cue="play"><b>Cơ thường</b><small>Chính xác, đủ xoáy</small></button>
   <button data-cue="break"><b>Cơ phá</b><small>Mạnh hơn, ít xoáy</small></button>
   <button data-cue="jump"><b>Cơ nhảy</b><small>Bi cái bay qua bi cản</small></button>
+  <button data-cue="masse"><b>Masse</b><small>Dốc cơ, bi cái đi cong</small></button>
  </div>
  <div id="cuePad" role="slider" tabindex="0" aria-label="Cơ. Kéo xuống rồi đẩy lên để đánh" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
   <strong id="amount"></strong>

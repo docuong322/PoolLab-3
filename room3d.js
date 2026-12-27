@@ -22,11 +22,30 @@
   const vertex = `
     attribute vec2 wrap, chart; varying vec2 u, l; varying vec3 n, p; uniform float um;
     void main(){ u = wrap*um; l = chart; vec4 w = modelMatrix*vec4(position*.25,1.); p = w.xyz; n = normal; gl_Position = projectionMatrix*viewMatrix*w; }`;
+  /* Whoever watches from outside must see the table: what stands between it and the eye,
+     a lamp, a plant, a row of people, thins out. OPEN is only in the shaders used then,
+     because on phones a shader that can drop pixels costs more. */
   const fragment = `
+    #ifdef OPEN
+      uniform vec2 thin; uniform vec3 hall;
+      float inTheWay(vec3 p){
+        vec3 o = (cameraPosition-vec3(500.,-20.,250.))/vec3(930.,340.,680.), d = (p-cameraPosition)/vec3(930.,340.,680.);
+        float t = -dot(o,d)/dot(d,d), miss = length(o+d*t), far = distance(p,cameraPosition);
+        // On this side of the table all that hangs in the room goes: lamps, beams, strings of light.
+        vec2 q = abs(p.xz-vec2(500.,250.));
+        bool inside = p.y < hall.y && q.x < hall.x && q.y < hall.z;
+        // Chimneys and shelves on the walls do not hang.
+        float hung = p.y > 430. && p.y < hall.y && q.x < hall.x-135. && q.y < hall.z-135. ? smoothstep(1.04,.94,far/distance(cameraPosition,vec3(500.,p.y*.5,250.))) : 0.;
+        return p.y < -290. ? 0. : max(thin.x*smoothstep(1.10,.94,miss)*smoothstep(1.03,1.12,t), thin.y*max(hung,inside ? smoothstep(500.,390.,far) : 0.));
+      }
+    #endif
     uniform sampler2D map, light, probe; uniform vec3 color, eye; uniform float range, gloss, rough, low, high;
     varying vec2 u, l; varying vec3 n, p;
     vec3 film(vec3 c){ c = mix(vec3(dot(c,vec3(.25,.6,.15))),c,.86)*.95; return clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.); }
     void main(){
+      #ifdef OPEN
+        if (fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) < inTheWay(p)*1.02) discard;
+      #endif
       vec3 a = color;
       #ifdef PICTURE
         a *= texture2D(map,u).rgb;
@@ -60,7 +79,7 @@
     root.name = 'Room'; root.position.set(500, 0, 250);
     scene.add(root);
     let gone = false, above = false, air = null;
-    const parts = [];
+    const parts = [], thin = {value: new T.Vector2(1, 1)}, bounds = {value: new T.Vector3()}; let ceil = 0; let open = false;
     const textures = [];
     const texture = (image, {repeat = true, plain = false, aniso = 8} = {}) => {
       const t = new T.Texture(image);
@@ -80,7 +99,7 @@
       const lit = texture(light, {repeat: false, plain: true, aniso: 2}), mirror = texture(probe, {plain: true, aniso: 1});
       lit.generateMipmaps = false; lit.minFilter = T.LinearFilter; // charts must not run into each other
       air = {probe: mirror, range: data.range, power: place.power, sky: place.sky};
-      const drawn = {};
+      const drawn = {}, size = bounds.value.set(0, 0, 0);
       for (const p of data.parts.map((p, i) => ({...shape[i], ...p}))) {
         const g = new T.BufferGeometry();
         g.setAttribute('position', new T.BufferAttribute(new Int16Array(bytes(p.p)), 3));
@@ -91,6 +110,7 @@
         // view from the ceiling can leave it out.
         const all = p.wide ? new Uint32Array(bytes(p.i)) : new Uint16Array(bytes(p.i)), y = g.attributes.position.array;
         const low = [], high = [];
+        for (let i = 0; i < y.length; i += 3) { size.x = Math.max(size.x, Math.abs(y[i]) / 4); size.y = Math.max(size.y, y[i + 1] / 4); size.z = Math.max(size.z, Math.abs(y[i + 2]) / 4); }
         for (let i = 0; i < all.length; i += 3)
           {
           const t = [all[i] * 3, all[i + 1] * 3, all[i + 2] * 3], span = (k, r) => Math.max(...t.map(q => y[q + k])) > -r * 4 && Math.min(...t.map(q => y[q + k])) < r * 4;
@@ -101,13 +121,16 @@
         const defines = {};
         if (p.tex) defines.PICTURE = 1;
         if (p.emit) defines.GLOW = 1; else if (p.gloss > .05) defines.SHINE = 1;
-        const m = new T.ShaderMaterial({vertexShader: vertex, fragmentShader: fragment, defines, side: T.DoubleSide, uniforms: {
+        const uniforms = {thin, hall: bounds, 
           map: {value: p.tex ? drawn[p.tex] ||= texture(maps[p.tex]) : null}, light: {value: lit}, probe: {value: mirror}, color: {value: new T.Color().setRGB(...p.color)},
-          eye: {value: new T.Vector3(data.eye[0] + 500, data.eye[1], data.eye[2] + 250)}, um: {value: p.um}, range: {value: data.range}, gloss: {value: p.gloss}, rough: {value: p.rough}, low: {value: -300}, high: {value: 780}}});
-        const o = new T.Mesh(g, m);
+          eye: {value: new T.Vector3(data.eye[0] + 500, data.eye[1], data.eye[2] + 250)}, um: {value: p.um}, range: {value: data.range}, gloss: {value: p.gloss}, rough: {value: p.rough}, low: {value: -300}, high: {value: 780}};
+        const looks = [defines, {...defines, OPEN: 1}].map(defines => new T.ShaderMaterial({vertexShader: vertex, fragmentShader: fragment, defines, side: T.DoubleSide, uniforms}));
+        const o = new T.Mesh(g, looks[+open]); o.userData.looks = looks;
         o.matrixAutoUpdate = false; o.frustumCulled = false; o.name = p.n;
         root.add(o);
       }
+      // Walls themselves stay, and the ceiling as long as one is well below it.
+      size.x -= 90; size.z -= 90; ceil = data.sky ? 1e5 : size.y - 14;
       if (data.sky) {
         // The evening all around, in two halves; above it the colour of its upper edge.
         const halves = [texture(maps.sea0, {repeat: false}), texture(maps.sea1, {repeat: false})];
@@ -135,9 +158,13 @@
     }
     const lamp = new T.Mesh(bars.geometry(), new T.MeshBasicMaterial({vertexColors: true}));
     root.add(lamp);
-    return {root, ready: wait, get air() { return air; }, view(camera) {
+    // Both kinds of shaders are made at once, so that the first look from outside does not stutter.
+    const warm = compile => { const all = root.children.filter(o => o.userData.looks); for (const k of [+!open, +open]) { for (const o of all) o.material = o.userData.looks[k]; compile(); } };
+    return {root, warm, ready: wait, get air() { return air; }, view(camera, see = null) {
       above = camera.position.y > LAMP.y - 60; lamp.visible = !above;
+      if (see) { thin.value.set(1, see.near ? 1 : 0); bounds.value.y = above ? 1e5 : ceil; }
+      if (open !== !!see) { open = !!see; for (const o of root.children) if (o.userData.looks) o.material = o.userData.looks[+open]; }
       for (const p of parts) p.g.setDrawRange(0, above ? p.low : Infinity);
-    }, dispose() { gone = true; for (const t of textures) t.dispose(); }};
+    }, dispose() { gone = true; for (const o of root.children) o.userData.looks?.forEach(m => m.dispose()); for (const t of textures) t.dispose(); }};
   };
 })();

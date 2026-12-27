@@ -171,10 +171,10 @@
      Pictures for the shop: shop/arena-ID.jpg.
      seats: where the two players wait, as [x, z, direction, height, 1 for a stool], from
      the middle of the room; they are the sofas and chairs that tools/rooms put there. */
-  const chairs = [[-470, -725, .10, 172], [470, -725, -.10, 172]];
+  const chairs = [[-1090, -1050, .80, 172], [1090, -1050, -.80, 172]];
   const arenas = {
     club: {name: 'Quán PoolLab', price: 0, room: 'club', seats: [[-102, -1435, 0, 170], [602, -1435, 0, 170]], info: 'Quầy bar, đèn lục giác, sofa da đỏ, nhiều bàn bên cạnh.'},
-    saigon: {name: 'Quán đầu ngõ', price: 200, room: 'saigon', seats: [[470, -1115, 0, 118, 1], [1020, -1115, 0, 118, 1]], info: 'Gạch bông, tường sơn xanh, ghế nhựa, quạt trần, tủ nước ngọt.'},
+    saigon: {name: 'Quán đầu ngõ', price: 200, room: 'saigon', seats: [[690, -1300, -.30, 118, 1], [1240, -1300, -.35, 118, 1]], info: 'Gạch bông, tường sơn xanh, ghế nhựa, quạt trần, tủ nước ngọt.'},
     villa: {name: 'Phòng bi-a gia đình', price: 500, room: 'villa', seats: [[-136, 1260, Math.PI, 170], [136, 1260, Math.PI, 170]], info: 'Sàn gỗ, vách ốp óc chó, lò sưởi, kệ sách và đèn vàng.'},
     loft: {name: 'Loft gạch đỏ', price: 700, room: 'loft', seats: [[120, 1420, Math.PI, 170], [380, 1420, Math.PI, 170]], info: 'Tường gạch, sàn bê tông, cửa sổ lớn nhìn ra biển lúc hoàng hôn.'},
     terrace: {name: 'Sân thượng hoàng hôn', price: 900, room: 'terrace', seats: [[1680, 250, -Math.PI / 2, 170], [1680, -30, -Math.PI / 2, 170]], info: 'Sàn gỗ ngoài trời, dây đèn, sofa, biển bốn phía.'},

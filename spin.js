@@ -28,7 +28,7 @@
   '<button type="button" aria-label="'+label+'" title="'+label+'" data-dx="'+dx+'" data-dy="'+dy+'">'+
    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">'+
     '<path transform="rotate('+svgRotation+' 12 12)" d="M12 20V4m-7 7 7-7 7 7"/></svg></button>';
- globalThis.openSpinPanel = function({shot,low=-2,openBox,close,request,spinDot,spinName}){
+ globalThis.openSpinPanel = function({shot,low=-2,ball=false,openBox,close,request,spinDot,spinName}){
   const draft={sx:shot.sx||0,sy:shot.sy||0},tight=low>-1.45; // low: the rail behind the ball is in the way of the cue below this
   openBox('Áp phê',`
     <div class="spin-visual">
@@ -38,7 +38,7 @@
       </div>
     </div>
     <div class="spin-controls">
-     <div id="sHelp">${tight?'Bi cái gần băng: cơ vướng thành bàn, không chạm thấp hơn vạch xanh được.':'Kéo đầu cơ trên bi. Mỗi vòng tròn nhỏ là 20%.'}</div>
+     <div id="sHelp">${tight?ball?'Có bi nằm sát sau bi cái: phải gác cơ qua bi đó, không chạm thấp hơn vạch xanh được.':'Bi cái gần băng: cơ vướng thành bàn, không chạm thấp hơn vạch xanh được.':'Kéo đầu cơ trên bi. Mỗi vòng tròn nhỏ là 20%.'}</div>
      <div class="spin-values" aria-live="polite" aria-atomic="true">
       <output id="sReadout"></output>
       <div id="sEffect"></div>

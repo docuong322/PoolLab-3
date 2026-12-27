@@ -17,7 +17,7 @@
     function shot(state, s, blow, rack, n) {
       if (!tape) return;
       const id = Catalog.cues[s.kind || 'play'] && s.club;
-      tape.shots.push({r: rack, n, w: state.turn, q: state.cueId, o: state.opening ? 1 : 0, b: state.balls.filter(b => !b.out).map(b => [b.id, b.x, b.y]), s: [s.angle, s.power, s.sx, s.sy, s.kind || 'play'], x: blow, c: id || null});
+      tape.shots.push({r: rack, n, w: state.turn, q: state.cueId, o: state.opening ? 1 : 0, b: state.balls.filter(b => !b.out).map(b => [b.id, b.x, b.y]), s: [s.angle, s.power, s.sx, s.sy, s.kind || 'play', s.el], x: blow, c: id || null});
     }
     // What came of it. e: the report of the physics, res: the word of the rules.
     function result(e, res, state) {
@@ -29,6 +29,7 @@
       if (t.ok && pots.length && !t.o) {
         const first = e.first, hit = e.hits?.[0], ball = at(first);
         if (t.s[4] === 'jump') say('Nhảy bi', 44);
+        if (t.s[4] === 'masse') say('Masse', 52);
         if (hit?.rails) say('A băng', 38);
         if (pots.some(p => (e.railBalls || []).includes(p.id))) say('Cân băng', 32);
         else if (pots.some(p => p.id !== first)) say('Đánh cộng', 26);

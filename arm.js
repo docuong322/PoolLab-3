@@ -1,5 +1,5 @@
-/* The player's gloved left hand, once as a bridge on the cloth and once holding
-   the chalk. The shape is a distance field of tapered bones blended like flesh,
+/* The player's gloved left hand: as a bridge on the cloth, standing on its fingertips
+   under a raised cue, and holding the chalk. The shape is a distance field of tapered bones blended like flesh,
    turned into a mesh once.
    Bridge: x right of the cue, y up from the cloth, z back to the player; the
    cue passes over the origin at about y = 16.
@@ -43,6 +43,24 @@
     {cut: 13, at: [[-26, -19, -.5, 5.4], [-12.5, -16.5, -10, 4.4], [-7.5, -18.5, -2.5, 3.9], [-11.5, -20.5, 2.6, 3.5]]},
     {cut: 10, at: [[-29, -25, 3, 4.9], [-17.5, -25, -4.5, 4], [-13.5, -26.5, 1.4, 3.5], [-17.5, -28, 5, 3.1]]}
   ], cuff: [-60, -38, 16, .74, .64, -.2], floor: false, box: [1.85, -104, -82, -24, 62, 50, 34]};
+  // Under a raised cue: the hand stands on spread fingertips, the wrist high, and the cue
+  // runs through the fork of thumb and first finger, 41 above the cloth at the origin.
+  const stand = {flesh: [
+    [-138, 104, 92, -76, 75, 48, 17.2, 14.6],
+    [-76, 75, 48, -43, 57, 25, 14.4, 9],
+    [-43, 56, 25, -10, 42.5, 4, 8.6, 6.1],
+    [-43, 57, 23, -17, 44.5, -3, 8.4, 6.1],
+    [-43, 56, 21, -24.5, 43, -4, 8, 5.8],
+    [-43, 53, 20, -31, 39.5, -1, 7.4, 5.2],
+    [-40, 50, 27, -16, 38, 15, 7.4, 6]
+  ],
+  fingers: [
+    {cut: 19, at: [[-19, 40, 16, 6.2], [-7, 33.5, 12, 5.2], [3.8, 36.5, 5.5, 4.5], [8.6, 45.5, 1.2, 3.6]]},
+    {cut: 13, at: [[-10, 42.5, 4, 5.7], [-9.2, 33, -10.5, 4.6], [-8.2, 17, -15, 4], [-7.2, 3.4, -14.2, 3.3]]},
+    {cut: 13, at: [[-17, 44.5, -3, 5.8], [-19, 34.5, -18, 4.6], [-19.4, 17.5, -23.5, 4], [-18.6, 3.5, -22.6, 3.4]]},
+    {cut: 12, at: [[-24.5, 43, -4, 5.5], [-29.5, 32.5, -16, 4.4], [-32, 16.5, -20.5, 3.8], [-32, 3.4, -19.6, 3.3]]},
+    {cut: 10, at: [[-31, 39.5, -1, 5], [-39.5, 29, -8, 3.9], [-44.5, 14.5, -11, 3.4], [-45.5, 3.1, -11, 3]]}
+  ], cuff: [-47, 59.5, 28, .80, -.44, -.41], floor: true, box: [1.85, -118, -2, -32, 74, 60, 62]};
   const out = {d: 0, glove: 0};
   function bone(px, py, pz, b) {
     const dx = b[3] - b[0], dy = b[4] - b[1], dz = b[5] - b[2];
@@ -50,7 +68,7 @@
     const t = Math.min(1, Math.max(0, (x * dx + y * dy + z * dz) / (dx * dx + dy * dy + dz * dz)));
     return length(x - t * dx, y - t * dy, z - t * dz) - lerp(b[6], b[7], t);
   }
-  for (const f of [...bridge.fingers, ...pinch.fingers]) {
+  for (const f of [...bridge.fingers, ...pinch.fingers, ...stand.fingers]) {
     f.bones = []; f.base = [];
     let run = 0;
     for (let i = 1; i < f.at.length; i++) {
@@ -170,11 +188,11 @@
     return s.mesh;
   }
   // The chalk hand is built a few milliseconds at a time; null until finished.
-  globalThis.createArm = (T, chalk = false, budget = Infinity) => {
-    const kind = chalk ? pinch : bridge, body = shape(T, kind, budget);
+  globalThis.createArm = (T, which = 'bridge', budget = Infinity) => {
+    const chalk = which === 'chalk', kind = {chalk: pinch, stand}[which] || bridge, body = shape(T, kind, budget);
     if (!body) return null;
     const material = new T.ShaderMaterial({
-      side: T.DoubleSide, uniforms: {air: {value: chalk ? 1 : 0}, bend: {value: 0}, press: {value: 1}, raise: {value: 1}, elbow: {value: 0}, veil: {value: 0}}, transparent: !chalk,
+      side: T.DoubleSide, uniforms: {air: {value: chalk ? 1 : 0}, bend: {value: 0}, press: {value: 1}, raise: {value: 1}, elbow: {value: 0}, veil: {value: 0}, ball: {value: new T.Vector4(0, 0, 0, 0)}}, transparent: !chalk,
       vertexShader: `
         attribute float glove;
         varying vec3 n, p, q; varying float g; uniform float bend, press, raise, elbow;
@@ -191,7 +209,7 @@
           gl_Position = projectionMatrix * viewMatrix * w;
         }`,
       fragmentShader: `
-        varying vec3 n, p, q; varying float g; uniform float air, veil;
+        varying vec3 n, p, q; varying float g; uniform float air, veil; uniform vec4 ball;
         void main(){
           vec3 N = normalize(n), V = normalize(cameraPosition - p);
           if (dot(N,V) < 0. && !gl_FrontFacing) N = -N;
@@ -209,13 +227,16 @@
           skin *= 1.-.45*smoothstep(-2.2,0.,g);
           // Only the hand is needed to aim. The forearm fades, so it hides no ball.
           float shown = 1.-veil*smoothstep(50.,104.,-q.x);
+          // The cue ball shines through the hand that stands in front of it.
+          vec3 way = ball.xyz-cameraPosition; float off = length(cross(normalize(way),normalize(p-cameraPosition)))*length(way);
+          shown *= 1.-.86*ball.w*smoothstep(17.,11.5,off);
           if (shown < .02) discard;
           gl_FragColor = vec4(mix(skin,cloth,on)*mix(.34,1.,ground), shown);
           #include <colorspace_fragment>
         }`
     });
     const mesh = new T.Mesh(body, material);
-    mesh.name = chalk ? 'Chalk hand' : 'Bridge arm';
+    mesh.name = {chalk: 'Chalk hand', stand: 'Standing hand'}[which] || 'Bridge arm';
     mesh.frustumCulled = false;
     return mesh;
   };

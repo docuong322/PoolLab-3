@@ -46,6 +46,9 @@
     varying vec3 rest, restN, n, p, col; varying vec2 at; varying float code, open;
     vec3 film(vec3 c){ c = mix(vec3(dot(c,vec3(.25,.6,.15))),c,.92); return clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.); }
     vec3 around(vec3 d, float blur){ vec2 q = vec2(atan(d.z,d.x)*.15915494+.5, acos(clamp(d.y,-1.,1.))*.31830989); vec3 m = textureLod(probe,q,blur).rgb*range; return m*m; }
+    float hash(vec3 q){ q = fract(q*.3183099+vec3(.1,.2,.3)); q *= 17.; return fract(q.x*q.y*q.z*(q.x+q.y+q.z)); }
+    float grain(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f);
+      return mix(mix(mix(hash(i),hash(i+vec3(1.,0.,0.)),f.x),mix(hash(i+vec3(0.,1.,0.)),hash(i+vec3(1.,1.,0.)),f.x),f.y),mix(mix(hash(i+vec3(0.,0.,1.)),hash(i+vec3(1.,0.,1.)),f.x),mix(hash(i+vec3(0.,1.,1.)),hash(i+vec3(1.,1.,1.)),f.x),f.y),f.z); }
     void main(){
       // Somebody right in front of the eyes thins out instead of blocking the view.
       if (veil > 0. && fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) < veil) discard;
@@ -90,29 +93,52 @@
       } else if (c == 6) {
         // The ball of the eye: iris with its rays, a dark edge, shade under the upper lid.
         vec2 e = at*8.; float high = e.y; e.y += glance; float d = length(e), ray = .5+.5*sin(atan(e.y,e.x)*23.+sin(atan(e.y,e.x)*7.)*2.), small = 1.-smoothstep(.12,.5,fwidth(e.x)+fwidth(e.y));
-        a = mix(vec3(.64,.59,.55),iris*(.55+.9*smoothstep(1.,2.1,d)+.5*small*(ray-.5))*(1.-.75*smoothstep(2.05,2.5,d)),smoothstep(2.62,2.40,d)); a *= mix(1.,.04,smoothstep(1.12,.95,d)); a *= 1.-.5*smoothstep(.6,3.2,high); gloss = .75; tight = 420.;
+        a = mix(vec3(.70,.655,.62)*(1.-.22*smoothstep(3.,5.,abs(e.x)))*vec3(1.,1.-.05*smoothstep(2.6,5.,abs(e.x)),1.-.07*smoothstep(2.6,5.,abs(e.x))),iris*(.65+1.05*smoothstep(1.,2.1,d)+.6*small*(ray-.5))*(1.-.75*smoothstep(2.05,2.5,d)),smoothstep(2.62,2.40,d)); a *= mix(1.,.04,smoothstep(1.12,.95,d)); a *= 1.-.5*smoothstep(.6,3.2,high); gloss = .75; tight = 420.;
       } else if (c == 7) { gloss = .30; tight = 70.; }
       else if (c == 8) { a = neckband; sheen = .3; soft = .2; }
       else if (c == 9) { a = shoe0*col.g+shoe1*col.b; gloss = .10; tight = 34.; }
       // Threads close by, pores on the skin.
       float near = 1.-smoothstep(180.,520.,distance(cameraPosition,p));
       if (c == 3 || c == 4 || c == 8 || c == 0) a *= 1.+near*(1.-smoothstep(.08,.30,fwidth(rest.x)+fwidth(rest.y)))*.10*sin(rest.x*9.)*sin(rest.y*9.);
+      float wet = 1.;
+      if (flesh > .5) {
+        // Skin is never even: patches of more and less blood, and close by pores and fine
+        // lines that catch the light. The lines come from the picture of the face itself.
+        float size = fwidth(rest.x)+fwidth(rest.y)+fwidth(rest.z), fine = 1.-smoothstep(.35,1.6,size);
+        float patchy = grain(rest*.085)*.65+grain(rest*.21+7.)*.35-.5;
+        a *= vec3(1.+.05*patchy,1.-.10*patchy,1.-.13*patchy);
+        if (fine > .01) {
+          float h = (grain(rest*2.3)*.55+grain(rest*4.7+3.)*.45)*.13;
+          if (c == 2) h += dot(a,vec3(.5))*1.5;
+          vec3 px = dFdx(p), py = dFdy(p), r1 = cross(py,N), r2 = cross(N,px); float det = dot(px,r1);
+          vec3 slope = sign(det)*(dFdx(h)*r1+dFdy(h)*r2); float steepest = abs(det)*.55; slope *= min(1.,steepest/max(length(slope),1e-6));
+          N = normalize(abs(det)*N-slope*fine);
+        }
+        // Forehead, nose and cheekbones shine a little more than the rest.
+        if (c == 2) { vec2 f = vec2(abs(rest.x),rest.y-633.); wet = .75+.9*(1.-smoothstep(3.,13.,f.x))*smoothstep(-24.,-8.,f.y)+.5*exp(-dot(f-vec2(17.,-10.),f-vec2(17.,-10.))*.012); }
+      }
+      if (c == 3 || c == 4) {
+        // Folds of the cloth: long soft waves, more of them where it hangs loose.
+        vec3 w = rest*(c == 3 ? vec3(.060,.034,.060) : vec3(.075,.020,.075)); float h = (grain(w)*.62+grain(w*2.3+5.)*.27+grain(w*5.1+9.)*.11)*(c == 3 ? 5.4 : 4.2);
+        vec3 px = dFdx(p), py = dFdy(p), r1 = cross(py,N), r2 = cross(N,px); float det = dot(px,r1); vec3 slope = sign(det)*(dFdx(h)*r1+dFdy(h)*r2);
+        slope *= min(1.,abs(det)*.6/max(length(slope),1e-6)); N = normalize(abs(det)*N-slope*(1.-smoothstep(.8,3.,fwidth(rest.x)+fwidth(rest.y))));
+      }
       // The three lamps above the table; the table keeps their light from the legs.
       vec3 key = vec3(0.), shine = vec3(0.);
       float ao = open*open*.35+open*.65;
       for (int i = -1; i < 2; i++) {
         vec3 L = vec3(lamp.x+float(i)*lampY.y-p.x, lampY.x+30.-p.y, lamp.y-p.z); float d2 = dot(L,L); vec3 l = L/sqrt(d2);
-        float k = max(0.,(dot(N,l)+soft+flesh*.12)/(1.+soft+flesh*.12)), fall = lampY.x*lampY.x/(d2+14000.);
+        float k = max(0.,(dot(N,l)+soft*(1.-.4*flesh)+flesh*.06)/(1.+soft*(1.-.4*flesh)+flesh*.06)), fall = lampY.x*lampY.x/(d2+14000.);
         vec2 q = p.xz-vec2(500.,250.), g = -q+vec2(float(i)*lampY.y,0.), o = (abs(q)-vec2(549.,299.))/max(abs(g),vec2(1.));
         float t = max(max(o.x,o.y),0.), high = p.y+L.y*t; // height of the ray where it crosses the edge of the table
         float free = mix(1.,smoothstep(-14.,30.,high),step(.001,t));
         // Only light from below the shade gets out: standing heads are in half shadow.
         free *= .30+.70*smoothstep(-.10,.30,l.y);
-        vec3 tone = mix(vec3(k),vec3(pow(k,.78),k,pow(k,1.18)),flesh*.9);
+        vec3 tone = mix(vec3(k),vec3(pow(k,.70),pow(k,1.04),pow(k,1.30)),flesh*.95);
         key += tone*fall*free;
         vec3 H = normalize(l+V); float s = pow(max(dot(N,H),0.),tight);
-        shine += s*fall*free*(gloss+flesh*.045)*(k > 0. ? 1. : 0.);
-        if (flesh > .5) shine += .035*pow(max(dot(N,H),0.),70.)*fall*free;
+        shine += s*fall*free*(gloss+flesh*.035*wet)*(k > 0. ? 1. : 0.);
+        if (flesh > .5) { float g2 = max(dot(N,H),0.), rim2 = .35+.65*pow(1.-max(dot(V,H),0.),4.)*8.; shine += wet*(.040*pow(g2,28.)+.055*pow(g2,95.))*rim2*fall*free*step(.001,k); }
         if (c == 5 || c == 10) { vec3 T = normalize(vec3(-N.y*.3,1.,.3)-N*dot(N,vec3(0.,1.,.3))); float h = dot(T,H); shine += (.10*pow(sqrt(max(0.,1.-h*h)),60.)+.03*pow(sqrt(max(0.,1.-h*h)),14.))*fall*free*k; }
       }
       vec3 fill = around(normalize(N*.8+vec3(0.,.12,0.)),5.)*sky;
@@ -122,10 +148,12 @@
       float rim = pow(1.-max(dot(N,V),0.),3.);
       vec3 light = key*power*.80*(.45+.55*ao)+fill*ao;
       // Close under the lamps a face keeps its modelling instead of burning out.
-      float most = max(light.r,max(light.g,light.b)); light /= 1.+max(0.,most-.62)*.8*(flesh > .5 || c == 10 || c == 11 ? 1. : .45);
+      if (flesh > .5) light = mix(light,light*vec3(.92,.98,1.06),.35)*(.74+.26*smoothstep(.15,.9,ao));
+      float most = max(light.r,max(light.g,light.b)), bright = flesh > .5 ? 1. : 0.; light /= 1.+max(0.,most-mix(.50,.40,bright))*mix(.95,1.55,bright);
+      if (c == 10 || c == 11) light /= 1.+max(0.,most-.62)*.35;
       vec3 r = a*light + shine*power*ao + sheen*a*rim*(key*power+fill)*.8 + flesh*a*rim*fill*.6;
       if (c == 5) r = a*light*.85+shine*power*ao*(.25+.75*a.g/max(col.g,.001))*.07+a*rim*fill*.5;
-      if (c == 10) r = a*light*.85+shine*power*ao*lock1*(.16+6.*col)*.55+a*rim*fill*.5;
+      if (c == 10) r = a*light*.85+shine*power*ao*lock1*(.22+6.*col)*.85+a*rim*fill*.5;
       if (c == 12) { vec3 m = reflect(-V,N); r = around(m,2.)*sky*(.05+.95*pow(1.-max(dot(N,V),0.),5.))+shine*power; cover = clamp(dot(r,vec3(.5)),0.,.75); if (cover < .10) discard; r /= max(cover,.2); }
       if (c == 6) r += .5*pow(max(dot(N,normalize(V+vec3(0.,.55,0.))),0.),500.)*(key.g*power+fill.g); // a glint keeps the eye alive
       gl_FragColor = vec4(film(r),cover);
@@ -255,7 +283,7 @@
     const consider = (rest, d, el, turn, up = 0, side = 0, seat = null, choke = 0) => {
       const q = seat ? seat.q : attitude(rest, d, el, turn, up, side), t = body.trunkOf(q), p = t.pHips, L = body.joint(t, 'L'), Rj = body.joint(t, 'R'), g = rest ? line.long - 20 - choke : hold, grip = add(tip, dir, g), o = outside(p[0], p[2], OUT), c = t.pChest;
       let cost = seat ? .9 * (el - .30) ** 2 + .35 * ((up - 100) / 32) ** 2 : rest ? 1.1 * (turn - .6) ** 2 + 1.2 * (el - mix(.6, .95, steep)) ** 2 + 4.4 + Math.abs(side) * .004 + .3 * ((up - 150) / 50) ** 2 :
-        (turn < .5 ? 2.2 : .62) * (turn - .5) ** 2 + 2.6 * (el - mix(.09, .95, steep)) ** 2 + .35 * ((up - mix(78, 88, steep)) / 30) ** 2;
+        (turn < .5 ? 2.2 : .62) * (turn - .5) ** 2 + 2.6 * (el - mix(.09, .95, steep)) ** 2 + .35 * ((up - 58) / 26) ** 2;
       // Legs nearly straight: that settles how high the hips are.
       const drop = p[1] - 8 * k - ground, s = drop / body.leg, jl = body.hip(t, 'L'), jr = body.hip(t, 'R'), ol = outside(jl[0], jl[2], OUT), or = outside(jr[0], jr[2], OUT), least = Math.min(ol, or), most = Math.max(ol, or);
       const kind = rest ? 3 : seat ? 2 : least >= 22 * k + girth ? 0 : 1, tall = kind ? 1.05 : .985;
@@ -276,11 +304,11 @@
       const fr = len(sub(add(grip, UP, 32 * k), Rj)) / arms; cost += fr > .96 ? (fr - .96) * 45 : fr < .34 ? (.34 - fr) * 8 : 0;
       if (!best[kind] || cost < best[kind].cost) best[kind] = {cost, q, t, rest, g, hips: p, choke, d, el, turn, up, side, kind, seat};
     };
-    let n = 0; const ups = steep > .5 ? [88] : [66, 82, 100];
-    for (const v of [130, 160, 190, 225, 265]) for (const el of [-.1, .06, .2, .36, .56, .85]) for (let turn = -.3; turn <= 1.75; turn += .25) for (const up of ups) { consider(false, line.back + v * k, el, turn, up); if (!(++n % 24)) yield; }
-    if (!best[0] || best[0].cost > .6 || best[0].turn > .8) {
+    let n = 0; const ups = [50, 64, 82], only = line.hold === 'rest';
+    if (!only) for (const v of [130, 160, 190, 225, 265]) for (const el of [-.1, .06, .2, .36, .56, .85]) for (let turn = -.3; turn <= 1.75; turn += .25) for (const up of ups) { consider(false, line.back + v * k, el, turn, up); if (!(++n % 24)) yield; }
+    if (!only && (!best[0] || best[0].cost > .6 || best[0].turn > .8)) {
       // Far balls: also with the head beside the line,
-      for (const v of [130, 170, 215]) for (const el of [-.08, .12, .38]) for (let turn = -.4; turn <= 1.75; turn += .3) for (const up of [72, 96]) { consider(false, line.back + v * k, el, turn, up, -48 * k); if (!(++n % 24)) yield; }
+      for (const v of [130, 170, 215]) for (const el of [-.08, .12, .38]) for (let turn = -.4; turn <= 1.75; turn += .3) for (const up of [58, 84]) { consider(false, line.back + v * k, el, turn, up, -48 * k); if (!(++n % 24)) yield; }
       // and sitting on the rail to the left of the line, facing along it, the right thigh on the wood.
       for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { // the way into the table
         const along = [-nz, 0, nx].map(v => v * (h[2] * nx - h[0] * nz > 0 ? 1 : -1)), ahead = h[0] * along[0] + h[2] * along[2], wide = nz ? 1000 : 500; if (right[0] * nx + right[2] * nz < -.2 || ahead < .45) continue;
@@ -364,7 +392,43 @@
     return best || {cost: 9, footL: {x: b.hips[0] - right[0] * 30 * k, z: b.hips[2] - right[2] * 30 * k, yaw: angle}, footR: {x: b.hips[0] + right[0] * 30 * k, z: b.hips[2] + right[2] * 30 * k, yaw: angle + .6}, style: 'floor'};
   }
 
-  function stance(body, line) { const s = seek(body, line); for (;;) { const e = s.next(); if (e.done) return e.value; } }
+  /* The cue held steeply, for a jump or a massé. The player comes close and stands more
+     upright, the head to the left of the cue and looking down on the ball, one step into the
+     shot. The bridge hand stands on its fingertips with the elbow bent. Up to some 50 degrees
+     the other hand holds the butt high behind with the elbow lifted; steeper than that it
+     holds the cue like a dart beside the cheek, the elbow below. Out of reach the shaft lies
+     on the bridge: the left hand keeps that down while the player leans on the rail. */
+  function* raised(body, line) {
+    const {angle, ball, dir, tip} = line, k = body.k, h = level(angle), right = [-h[2], 0, h[0]], rise = dir[1] / Math.hypot(dir[0], dir[2]), rest = line.hold === 'rest', dart = !rest && rise > 1.05, high = smooth(.6, 1.5, rise);
+    const ground = FLOOR + 32 * k, arms = body.L1 + body.L2, girth = Math.max(0, (body.belly || 52) - 52) * k, u = line.under;
+    const wrist = [u[0] - right[0] * 58 * k - h[0] * 35 * k, line.floor + 65 * k, u[2] - right[2] * 58 * k - h[2] * 35 * k];
+    const beside = p => { const d = sub(p, tip), t = clamp(dot(d, dir), 0, line.long); return len(sub(d, dir.map(v => v * t))); };
+    const lie = (v, r) => { const e = outside(v[0], v[2], OUT); return e > r ? 0 : Math.max(0, (e > -52 ? TOP : 4) + r - v[1]); };
+    const pole = dart ? add([right[0] * .60, -1, right[2] * .60], h, -.12) : add([right[0] * .42, .42, right[2] * .42], h, -1);
+    const aimEl = rest ? .72 : mix(.62, 1.08, high), aimTurn = dart ? .78 : rest ? .35 : .5;
+    let best = null, n = 0;
+    const consider = (d, y, side, el, turn) => {
+      const eye = [ball[0] - h[0] * d + right[0] * side, y, ball[2] - h[2] * d + right[2] * side], far = Math.hypot(d, side), down = Math.atan2(y - ball[1], far);
+      const q = {eye, look: angle + Math.atan2(side, d) * -.7, pitch: clamp(down * .80, .2, .95), crane: .42, yaw: angle + turn, el, roll: .16, hip: .55, hipYaw: angle + turn * .9}, t = body.trunkOf(q), p = t.pHips, L = body.joint(t, 'L'), R = body.joint(t, 'R');
+      let cost = 1.5 * (el - aimEl) ** 2 + .7 * (turn - aimTurn) ** 2 + .3 * ((Math.hypot(far, y) - (rest ? 440 : 330) * k) / (110 * k)) ** 2 + .12 * ((side / k + 44) / 22) ** 2;
+      cost += .06 * Math.max(0, 36 * k - beside(eye)) + .03 * (Math.max(0, 40 * k - beside(t.pChest)) + Math.max(0, 40 * k - beside(t.pSpine)));
+      const s = (p[1] - 8 * k - ground) / body.leg; cost += s < .93 ? (.93 - s) * 18 : s > .99 ? (s - .99) * 30 : 0;
+      const jl = body.hip(t, 'L'), jr = body.hip(t, 'R'), least = Math.min(outside(jl[0], jl[2], OUT), outside(jr[0], jr[2], OUT)), need = 24 * k + girth; cost += least < need ? (need - least) * (least < 6 * k ? .06 : .012) : 0;
+      cost += .05 * (lie(t.pChest, 38 * k) + lie(t.pSpine, 32 * k + girth * .8));
+      if (!rest) { const f = len(sub(wrist, L)) / arms; cost += f > .95 ? (f - .95) * 40 : f < .62 ? (.62 - f) * 6 : 0; }
+      // The place of the right hand on the cue: the forearm square to it and nothing stretched.
+      let low = 1e9, g = 0; const from = line.long * (dart ? .52 : .64), upTo = line.long - 26;
+      for (let i = 0; i <= 5; i++) { const at = mix(from, upTo, i / 5), a = add(tip, dir, at), e = body.reach(R, a, body.L1, body.L2, pole), fo = unit(sub(a, e.mid)); const c = 1.1 * dot(fo, dir) ** 2 + (e.far > .95 ? (e.far - .95) * 40 : 0) + (e.far < .45 ? (.45 - e.far) * 7 : 0) + (dart ? .22 * ((a[1] - y + 14 * k) / (55 * k)) ** 2 : 0) + .05 * Math.max(0, 26 * k - len(sub(a, eye))); if (c < low) { low = c; g = at; } }
+      cost += low; if (!best || cost < best.cost) best = {cost, q, t, rest, g, hips: p, choke: 0, d, y, side, el, turn, up: 0, kind: least >= 14 * k + girth ? 0 : 1, seat: null};
+    };
+    for (const d of rest ? [250, 320, 390, 460] : [120, 170, 220, 280]) for (const y of [170, 215, 260, 310]) for (const side of [-58, -36]) for (const el of [.4, .7, 1, 1.3]) for (const turn of [-.1, .3, .7, 1.1]) { consider(d * k, y * k, side * k, el, turn); if (!(++n % 20)) yield; }
+    for (let f = 1; f > .1; f *= .62) for (let i = 0; i < 10; i++) { const m = best, v = [m.d, m.y, m.side, m.el, m.turn], st = [34 * k, 30 * k, 12 * k, .2, .25]; v[i >> 1] += (i & 1 ? 1 : -1) * st[i >> 1] * f; consider(...v); if (!(++n % 20)) yield; }
+    const win = best, l = yield* legs(body, win, h, right, ground, ball); win.cost += l.cost; win.footL = l.footL; win.footR = l.footR; win.style = l.style; win.poleR = pole; win.dart = dart;
+    const p = win.hips, mid = win.kind === 0 ? [(win.footL.x + win.footR.x) / 2, (win.footL.z + win.footR.z) / 2] : [p[0], p[2]];
+    win.stand = pushOut(mid[0], mid[1], OUT + 46 * k); win.angle = angle; win.slow = 1.1; return win;
+  }
+  const plan = (body, line) => line.dir[1] > .39 * Math.hypot(line.dir[0], line.dir[2]) && line.hold !== 'flat' ? raised(body, line) : seek(body, line);
+  function stance(body, line) { const s = plan(body, line); for (;;) { const e = s.next(); if (e.done) return e.value; } }
 
   // ---- way around the table: along a rounded rectangle, never across
   const RING = OUT + 78, SX = 1000 + 2 * RING, SZ = 500 + 2 * RING, ROUND = 2 * (SX + SZ);
@@ -445,8 +509,8 @@
           if (s < 0) for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; }
         };
         const slim = person.hand || 1, handShow = (kind, side) => { const u = {...skinned[300].uniforms, bones: {value: new Float32Array(81 * 4)}, veil: {value: 0}}, m = skinned[300].clone(); m.uniforms = {...u, unit: {value: 300}}; const g = geometry(hand[kind], wrist(side, slim)), all = show(g, 300, false); all[0].material = m; all[0].visible = false; const sh = shades.map(s => { const c3 = s.clone(); c3.uniforms = {...s.uniforms, unit: {value: 300}, bones: u.bones}; const q = new T.Mesh(g, c3); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = 1.2; q.visible = false; root.add(q); return q; }); return {all: [all[0], ...sh], bones: u.bones.value, thin: m.uniforms.veil, side}; };
-        hands = {calmL: handShow('calm', 'L'), bridgeL: handShow('bridge', 'L'), gripL: handShow('grip', 'L'), gripR: handShow('grip', 'R'), J};
-        hands.pivot = hand.pivot; hands.flat = hand.flat; hands.slim = slim;
+        hands = {calmL: handShow('calm', 'L'), bridgeL: handShow('bridge', 'L'), standL: handShow('stand', 'L'), gripL: handShow('grip', 'L'), gripR: handShow('grip', 'R'), J};
+        hands.pivot = hand.pivot; hands.flat = hand.flat; hands.foot = hand.foot; hands.axes = hand.axes; hands.slim = slim;
         ready = true; act.done = false; changed?.();
       } catch (e) { console.warn(String(e)); }
     }
@@ -524,10 +588,16 @@
         m = smooth(.05, .92, b); const pt = lerp3(grip, add(line.tip, line.dir, P.g), m); pt[1] += Math.sin(m * PI) * 34 * k;
         grip = pt; dir = unit(lerp3(dir, line.dir, m)); g = mix(g, P.g, m); hint = lerp3(hint, [0, -1, 0], m);
         // After the ball the elbow drops and the arm folds.
-        poleR = lerp3(poleR, P.rest ? add([r[0], .1, r[2]], h, -1) : add([r[0] * (.25 + .5 * on), 1 - .35 * on, r[2] * (.25 + .5 * on)], h, -.75), m);
+        poleR = lerp3(poleR, P.poleR ? P.poleR : P.rest ? add([r[0], .1, r[2]], h, -1) : add([r[0] * (.25 + .5 * on), 1 - .35 * on, r[2] * (.25 + .5 * on)], h, -.75), m);
         let to;
-        if (P.rest) { const a = line.under, at = round(P.restHand), dd = unit(sub(at, a)); to = around(at, dd, [0, -1, .001], 'L'); to.pole = add([-r[0], .55, -r[2]], h, -.35); kindL = 'gripL'; cue.rest = m > .4 ? {a, dir: dd} : null; }
-        else {
+        if (P.rest) { const a = line.under, at = round(P.restHand), dd = unit(sub(at, a)); to = around(at, dd, [0, -1, .001], 'L'); to.pole = add([-r[0], .55, -r[2]], h, -.35); kindL = 'gripL'; cue.rest = m > .4 ? {a, dir: dd, tall: line.tall} : null; }
+        else if (P.hold === 'stand' && hands.foot) {
+          // The hand on its fingertips, turned about the cue towards its own shoulder.
+          const s = hands.slim * k, o = [line.under[0], line.floor + .4, line.under[2]], S = bones.joint(bones.trunkOf(out), 'L'), own = hands.axes[0], flat = add(r.map(v => v * own[0]), h, -own[2]), fromS = [o[0] - S[0], 0, o[2] - S[2]];
+          const psi = clamp(wrap(Math.atan2(fromS[2], fromS[0]) - Math.atan2(flat[2], flat[0])) * .7, -.75, .55), cp = Math.cos(psi), sp = Math.sin(psi), spun = v => [v[0] * cp - v[2] * sp, v[1], v[0] * sp + v[2] * cp];
+          const [hu, hv] = hands.axes.map(a => spun(add(add(r.map(v => v * a[0]), UP, a[1]), h, -a[2]))), hw = cross(hu, hv), f = hands.foot;
+          to = {at: add(add(add(o, hu, -f[0] * s), hv, -f[1] * s), hw, -f[2] * s), u: hu, v: hv, w: hw, pole: add([-r[0], -.25, -r[2]], h, -.35)}; kindL = 'standL';
+        } else {
           const beta = .85, u = unit(add(r.map(v => v * Math.cos(beta)), h, Math.sin(beta))), s = hands.slim * k, piv = hands.pivot.map(v => v * s), v = cross(u, UP), at = add(add(add(line.under, u, -piv[0]), UP, -piv[1]), v, -piv[2]);
           at[1] = Math.max(at[1], line.floor - hands.flat[1] * s); to = {at, u, v: UP, w: v, pole: add([-r[0], .30, -r[2]], h, -.15)}; kindL = 'bridgeL';
         }
@@ -570,12 +640,14 @@
        stroke is under way or just played; o.eye: the camera; o.sees: tells whether a ball
        in space is on the screen; o.ball: what to look at; o.seats: where one can sit;
        o.near: where to go while still thinking. Returns true while something moves. */
-    const fits = (P, l) => !!P && !!l && P.long === l.long && Math.abs(P.back - l.back) < 14 && Math.hypot(P.ball[0] - l.ball[0], P.ball[2] - l.ball[2]) < 2 && Math.abs(wrap(l.angle - P.angle)) < .16;
+    const fits = (P, l) => !!P && !!l && P.long === l.long && Math.abs(P.back - l.back) < 14 && P.hold === l.hold && Math.abs(P.rise - l.dir[1]) < (P.poleR ? .16 : .12) && Math.hypot(P.ball[0] - l.ball[0], P.ball[2] - l.ball[2]) < 2 && Math.abs(wrap(l.angle - P.angle)) < .16;
     function think(l, all) {
-      if (!fits(act.job?.line, l)) act.job = {line: l, steps: seek(bones, l)};
-      for (let i = 0; i < 4 || all; i++) {
+      if (!fits(act.job?.line, l)) act.job = {line: l, steps: plan(bones, l)};
+      // A few milliseconds of every picture, so that the others see the stance at once.
+      const until = performance.now() + 4.5;
+      for (let i = 0; i < 4 || all || performance.now() < until; i++) {
         const e = act.job.steps.next(); if (!e.done) continue;
-        act.plan = Object.assign(e.value, {ball: l.ball, long: l.long, back: l.back}); act.job = null; if (act.plan.rest) restSpot(l); return;
+        act.plan = Object.assign(e.value, {ball: l.ball, long: l.long, back: l.back, hold: l.hold, rise: l.dir[1]}); act.job = null; if (act.plan.rest) restSpot(l); return;
       }
     }
     function update(o) {
@@ -618,6 +690,15 @@
         if (chair && Math.abs(off) < .3 && !act.bend) act.sit = Math.min(1, act.sit + dt / 1.25); else if (!chair) act.sit = Math.max(0, act.sit - dt / 1.0);
       }
       if (!act.sit && act.seat && !chair && !o.seats) act.seat = null;
+      // Two people never stand inside one another: whoever is not at the table gives way.
+      const q = o.turn || act.sit > .05 || o.at || o.jump ? null : o.other;
+      if (q?.visible) {
+        const dx = act.x - q.place[0], dz = act.z - q.place[1], d = Math.hypot(dx, dz), room = 200 * k;
+        if (d < room) {
+          const out = d > 2 ? [dx / d, dz / d] : unit([act.x - 500, 0, (act.z - 250) * 2]).filter((v, i) => i !== 1), by = seen ? Math.min(room - d, 420 * dt) : room - d;
+          [act.x, act.z] = pushOut(act.x + out[0] * by, act.z + out[1] * by, OUT + 46 * k); act.way = null;
+        }
+      }
       // The eyes go to and fro between the two balls until the cue is drawn for good.
       act.nod += ((o.swing || act.time * .8 % 2 < 1 ? 0 : 1) - act.nod) * rate(dt, .10);
       const ln = line || act.line; if (line) act.line = line;
@@ -633,8 +714,14 @@
       if (kindL !== act.kind) { act.was = o.jump ? '' : act.kind; act.kind = kindL; act.mix = 0; }
       act.mix = Math.min(1, act.mix + dt / .16);
       const near = Math.min(Math.hypot(o.eye.x - act.x, o.eye.z - act.z), Math.hypot(o.eye.x - bones.at.chest[0], o.eye.y - bones.at.chest[1], o.eye.z - bones.at.chest[2]));
-      shared.veil.value = 1 - smooth(120, 190, near); if (shared.veil.value > .97) { root.visible = false; cue.on = false; }
-      for (const n of ['calmL', 'bridgeL', 'gripL', 'gripR']) {
+      // Who only waits must not hide the table from somebody watching: the same measure as in room3d.js.
+      let hides = 0;
+      if (o.clear && !o.turn) {
+        const R = [930, 340, 680], C = [500, -20, 250], E = [o.eye.x, o.eye.y, o.eye.z], P = [act.x, bones.at.chest[1], act.z], e = E.map((v, i) => (v - C[i]) / R[i]), d = P.map((v, i) => (v - E[i]) / R[i]);
+        const t = -dot(e, d) / dot(d, d), miss = Math.hypot(...e.map((v, i) => v + d[i] * t)); hides = Math.max((1 - smooth(.95, 1.25, miss)) * smooth(1.02, 1.16, t), 1 - smooth(330, 560, near));
+      }
+      shared.veil.value = Math.max(hides, 1 - smooth(120, 190, near)); if (shared.veil.value > .97) { root.visible = false; cue.on = false; }
+      for (const n of ['calmL', 'bridgeL', 'standL', 'gripL', 'gripR']) {
         const h = hands[n], old = n === act.was && act.mix < 1, on = n === 'gripR' || n === kindL || old; h.all.forEach((m, i) => { m.visible = on && (!i || lean.value > 0 && !old); }); if (!on) continue;
         h.thin.value = Math.max(shared.veil.value, n === 'gripR' || !act.was ? 0 : old ? smooth(.5, 1, act.mix) : 1 - smooth(0, .5, act.mix));
         // a rigid part: its own frame sits on the wrist
@@ -645,7 +732,7 @@
     // The mechanical bridge: its handle lies towards the player, held by the left hand.
     function restSpot(line) {
       const p = act.plan, t = bones.trunkOf(p.q), L = bones.joint(t, 'L'), a = line.under, d = unit([L[0] - a[0], 0, L[2] - a[2]]), reachTo = bones.L1 + bones.L2 - 14; let far = Math.hypot(L[0] - a[0], L[2] - a[2]);
-      const y = 26, down = Math.sqrt(Math.max(400, reachTo * reachTo - (L[1] - y) ** 2)) * .86; far = Math.max(120, far - down); p.restHand = [a[0] + d[0] * far, y, a[2] + d[2] * far];
+      const y = 19, down = Math.sqrt(Math.max(400, reachTo * reachTo - (L[1] - y) ** 2)) * .86; far = Math.max(120, far - down); p.restHand = [a[0] + d[0] * far, y, a[2] + d[2] * far];
     }
     // A place to wait: in sight, but never between the player and the shot.
     const places = [[-235, -150], [500, -262], [1235, -150], [1262, 250], [1235, 650], [500, 762], [-235, 650], [-262, 250]];

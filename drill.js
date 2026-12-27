@@ -9,6 +9,8 @@
     {id: 'rail', name: 'Bi sát băng', info: 'Bi nằm sát băng dài', balls: [[0, 440, 110], [1, 720, 12]]},
     {id: 'side', name: 'Cắt lỗ giữa', info: 'Góc hẹp vào lỗ giữa', balls: [[0, 640, 330], [1, 545, 130]]},
     {id: 'jump', name: 'Nhảy bi', info: 'Bay qua bi 8 để vào bi 1', kind: 'jump', balls: [[0, 300, 150], [8, 474, 237], [1, 880, 440]]},
+    {id: 'jump2', name: 'Nhảy bi gần', info: 'Bi cản cách 3 cm, dựng cơ thật dốc', kind: 'jump', el: 60, balls: [[0, 62, 200], [8, 95, 212], [1, 330, 297]]},
+    {id: 'masse', name: 'Masse', info: 'Bi cái cong vòng qua bi 8 vào bi 1', kind: 'masse', el: 50, sx: .9, turn: -.52, power: .45, balls: [[0, 80, 220], [8, 58, 123], [1, 24, 30]]},
     {id: 'three', name: 'Điều 3 bi', info: 'Vào 1, 2, 3 liên tiếp', once: true, balls: [[0, 430, 330], [1, 660, 130], [2, 820, 390], [3, 300, 110]]}
   ];
   const good = b => Array.isArray(b) && b.length === 3 && b.every(Number.isFinite) && b[0] >= 0 && b[0] <= 15;

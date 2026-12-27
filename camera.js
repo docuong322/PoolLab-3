@@ -80,7 +80,9 @@
         t = mix(half, t, e); f = 2 * Math.atan(t) / RAD; half = t; least = el - Math.atan(half * mix(.66, .62, e));
       }
       const most = Math.min(Math.atan(rise / (flat + Math.max(0, ahead))) + Math.atan(half * .70), Math.atan(rise / (flat + reach)) + Math.atan(half * mix(.40, .48, e)));
-      return make(anchor.x - c * flat, 11.4 + rise, anchor.z - s * flat, angle,
+      // A cue held steeply would stand between the eyes and the balls: the head goes to its left.
+      const aside = 54 * smooth(.62, 1.35, tilt) * (1 - e);
+      return make(anchor.x - c * flat + s * aside, 11.4 + rise, anchor.z - s * flat - c * aside, angle + .55 * Math.atan2(aside, flat),
         Math.max(Math.min(el + mix(mix(-1.4, -6, jump), -2.6, head) * RAD, mix(most, least, e)), least), f);
     }
     // The whole table from any side: as close as it fits below the scoreboard.
@@ -94,20 +96,25 @@
         if (guest.w > .001 && deep > 0) a = mix(a, Math.min(a, Math.atan2(y - guest.y, h + deep)), guest.w * smooth(0, 220, deep));
         return {h, y, a, b, pitch: (a + up + b - down) / 2};
       };
+      // Whoever is at the table belongs in the picture too, clear of the keys at its edges:
+      // the middle moves half of what sticks out towards the player, then the eye steps back.
+      const who = Math.min(1, guest.w / .62), wing = (guest.z - CZ) * c - (guest.x - CX) * s, lies = (guest.x - CX) * c + (guest.z - CZ) * s;
+      const slide = who * Math.sign(wing) * .5 * Math.max(0, Math.abs(wing) + 150 - 549 * Math.abs(s) - 299 * Math.abs(c));
       let near = 400, far = 2200;
       for (let i = 0; i < 16; i++) {
         const D = (near + far) / 2, v = look(D * ce, D * se);
         let fits = v.b - v.a <= up + down;
         for (const x of [-549, 549]) for (const z of [-299, 299]) {
           const depth = (v.h + x * c + z * s) * Math.cos(v.pitch) + v.y * Math.sin(v.pitch);
-          if (Math.abs(z * c - x * s) > depth * wide) fits = false;
+          if (Math.abs(z * c - x * s - slide) > depth * wide) fits = false;
         }
+        if (who > .001 && Math.abs(wing - slide) + 105 * who > ((v.h + lies) * Math.cos(v.pitch) + v.y * Math.sin(v.pitch)) * wide * mix(1.6, .86, who)) fits = false;
         if (fits) far = D; else near = D;
       }
       // Further back: as far as the room goes, then with a wider lens.
       const out = far / view.zoom, room = Math.min(walls.x / Math.max(1e-3, Math.abs(c)), walls.z / Math.max(1e-3, Math.abs(s))), h = Math.max(Math.min(out * ce, room), Math.min(far * ce, out * ce)), y = Math.max(Math.min(out * se, walls.y), Math.min(far, out) * se);
       const v = look(h, y), short = Math.hypot(out * ce, out * se) / Math.hypot(h, y), wider = view.zoom < 1 ? clamp(short, 1, 1.5) : 1;
-      return make(view.x - c * v.h, 19 + v.y, view.z - s * v.h, view.az, clamp(mix(v.pitch, Math.atan2(v.y, v.h), smooth(1, 1.7, view.zoom)), .1, 1.5), wider > 1 ? 2 * Math.atan(Math.tan(fov() * RAD / 2) * wider) / RAD : fov());
+      return make(view.x - c * v.h - s * slide, 19 + v.y, view.z - s * v.h + c * slide, view.az, clamp(mix(v.pitch, Math.atan2(v.y, v.h), smooth(1, 1.7, view.zoom)), .1, 1.5), wider > 1 ? 2 * Math.atan(Math.tan(fov() * RAD / 2) * wider) / RAD : fov());
     }
     function topPose() {
       const half = Math.tan(fov() * RAD / 2);
@@ -159,6 +166,7 @@
         const p = pose || aimPose(angle);
         view.turned = false;
         if (side != null) {
+          view.own = false;
           // Seen along its length, the table fills the screen from lower down.
           view.azTo = side; view.elTo = mix(.72, .45, Math.abs(Math.cos(side)));
         }
@@ -303,7 +311,7 @@
       foot(v) { view.foot = v; },
       freeze(v) { hold = v; },
       heading: c => Math.atan2(c.y - pose.z, c.x - pose.x),
-      get mode() { return mode; }, get yaw() { return pose ? pose.yaw : 0; }, get side() { return view.azTo; },
+      get mode() { return mode; }, get spot() { return [Math.round(walk.x), Math.round(walk.z)]; }, get yaw() { return pose ? pose.yaw : 0; }, get side() { return view.azTo; },
       // Somebody stands or bends at (x, z), y high: the picture leaves room for them.
       guest(p) { guestTo = p; }, get head() { return head; }, get headTo() { return headTo; },
       get zoom() { return mode === 'view' ? view.zoomTo : mode === 'walk' ? walk.zoomTo : zoomTo; }, get moving() { return !!from; }, get arrived() { return !from || clock > .7; }, get strolled() { return touched; }, get turned() { return view.turned; }

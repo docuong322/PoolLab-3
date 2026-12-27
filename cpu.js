@@ -50,7 +50,7 @@
   };
   /* No cushion and no jump comes out the same twice: what strays beside the hand, in
      radians, even for the best. This is why a hidden ball is worth hiding. */
-  const chance = {kick: .0034, bank: .0010, jump: .0011, combo: .0003};
+  const chance = {kick: .0034, bank: .0010, jump: .0011, masse: .0075, combo: .0003};
   /* How a player likes to win. bold: scales the chance below which a safety is weighed.
      art: what a bank, combination, kick or jump gains or loses in favour, hide: the
      same for a safety, pace: how gladly the ball is struck hard. nerve: a shot that
@@ -120,10 +120,17 @@
     // A long way of the cue ball over the cushions, a ball drawn back or sent with side.
     const dance = (c, got) => (style.route ? style.route * Math.min(3, got.rep.cueRails || 0) : 0) + style.spin * (Math.max(0, -c.sy) * .8 + Math.abs(c.sx) * .5);
     const plain = list => list.filter(b => !b.out).map(b => ({id: b.id, x: b.x, y: b.y}));
-    const shot = (angle, power, sx = 0, sy = 0, kind = 'play') => ({angle, power, sx, sy, kind});
+    const shot = (angle, power, sx = 0, sy = 0, kind = 'play') => kind === 'jump' ? {angle, power, sx, sy, kind, el: arch(angle)} : {angle, power, sx, sy, kind};
+    // How steeply the cue must be held to get over the first ball in the way.
+    function arch(angle) {
+      const ux = Math.cos(angle), uy = Math.sin(angle), may = PoolStick.range(cue, angle, 'jump'); let near = 1e9;
+      for (const b of balls) if (b.id !== cue.id) { const x = b.x - cue.x, y = b.y - cue.y, d = x * ux + y * uy; if (d > 0 && Math.abs(x * uy - y * ux) < wideR) near = Math.min(near, d); }
+      const up = Math.asin(Math.min(1, 1.1 * wideR / near));
+      return Math.round(clamp(Math.atan(Math.tan(Math.min(1.5, up)) / .73) * 180 / PI + 4, Math.max(may.least, 36), Math.max(may.most, 34)));
+    }
     // The stroke as the hand really makes it.
     function played(c) {
-      const p = {...c}, hard = 1 + .35 * Math.abs(c.sx) + .5 * Math.max(0, c.power - .5) + (c.kind === 'jump' ? .5 : 0), art = c.note && c.note !== 'safe' ? rank.craft : 1;
+      const p = {...c}, hard = 1 + .35 * Math.abs(c.sx) + .5 * Math.max(0, c.power - .5) + (c.kind === 'jump' || c.kind === 'masse' ? .5 : 0), art = c.note && c.note !== 'safe' ? rank.craft : 1;
       p.angle += gauss() * Math.hypot(rank.aim * hard * art, chance[c.note] || 0);
       p.power = clamp(p.power * (1 + gauss() * rank.pow * art), .05, 1);
       p.sx += gauss() * rank.tip; p.sy += gauss() * rank.tip;
@@ -231,11 +238,12 @@
 
     /* ---- Trying a shot ---- */
     // Close to a rail the tip cannot get low on the cue ball, for nobody.
-    const high = (c, list) => Math.max(c.sy, globalThis.PoolStick ? PoolStick.lowest(list.find(b => b.id === cue.id), c.angle, c.kind) : -2);
+    const high = (c, list) => Math.max(c.sy, PoolStick.lowest(list.find(b => b.id === cue.id), c, list));
+    const fire = (list, c) => Physics.shoot(list, cue.id, c.angle, c.power, c.sx, high(c, list), c.kind, null, 0, +PoolStick.steep(list.find(b => b.id === cue.id), c).toFixed(4));
     function run(c, from = balls, exact = false) {
       const list = from.map(b => ({id: b.id, x: b.x, y: b.y}));
       if (c.place && from === balls) Object.assign(list.find(b => b.id === cue.id), c.place);
-      const rep = Physics.shoot(list, cue.id, c.angle, c.power, c.sx, high(c, list), c.kind);
+      const rep = fire(list, c);
       if (exact) while (Physics.step(list, 2, rep)); else Physics.run(list, rep);
       return {list, rep};
     }
@@ -256,7 +264,7 @@
     function solve(c, cast, roll, goal, rails, slope) {
       let a = c.angle, a0 = 0, m0 = null;
       for (let i = 0; i < 6; i++) {
-        const list = cast.map(b => ({id: b.id, x: b.x, y: b.y})), rep = Physics.shoot(list, cue.id, a, c.power, c.sx, high({...c, angle: a}, list), c.kind);
+        const list = cast.map(b => ({id: b.id, x: b.x, y: b.y})), rep = fire(list, {...c, angle: a});
         const who = cast.findIndex(b => b.id === roll), direct = roll === cue.id;
         let miss = null, count = 0, time = -1;
         Physics.run(list, rep, bodies => {
@@ -482,6 +490,12 @@
             for (const f of forces) for (const sy of rank.look > 7 ? [0, -.6, .6] : [0]) yield* consider({...shot(a, f, 0, sy), note: 'safe'});
           } else if (knows('jump') && Math.abs(k) < .6) for (const f of rank.look > 6 ? [.1, .22, .36, .55] : [.2, .45]) yield* consider({...shot(a, f, 0, 0, 'jump'), note: 'jump'});
         }
+        // Round the ball in the way with a massé, for those who can, close enough to a rail.
+        if (rank.look > 6 && !free(cue, offset(t, direction(cue, t), -wideR), balls, t.id, cue.id) && knows('masse') && (style.art > 0 || Math.random() < .4 || !plays.some(p => p.v > .1))) for (const s of [1, -1]) for (const [el, f] of [[50, .56], [50, .74], [58, .6], [58, .8], [66, .72]]) {
+          // The ball sets out this far beside the target and comes back to it.
+          const out = direction(cue, t) - s * (el * .9 - 21) * PI / 180, may = PoolStick.range(cue, out, 'masse').most; if (may < el) continue;
+          for (let k = -3; k <= 3; k++) yield* consider({...shot(out + k * .045, f, s * .85, 0, 'masse'), el, note: 'masse'});
+        }
         // A băng: round by one cushion to a ball that is hidden.
         const hidden = !plays.some(p => p.v > .1);
         for (let k = 0; k < 4 && (hidden || knows('safe')); k++) {
@@ -532,7 +546,7 @@
         const side = three ? (j % 3 === 0 ? 0 : Math.sign(cut) * .6 * (j % 3 === 1 ? 1 : -1)) : gauss() * .2;
         let c = shot(direction(cue, object) + span * cut, power, side, clamp(gauss() * .3, -.7, .7));
         if (top && i > 6 && i % 3 === 1 && near < 145) c = {...top, angle: top.angle + gauss() * scale * (near < 60 ? .05 : .12)};
-        const list = balls.map(b => ({id: b.id, x: b.x, y: b.y})), rep = Physics.shoot(list, cue.id, c.angle, c.power, c.sx, high(c, list));
+        const list = balls.map(b => ({id: b.id, x: b.x, y: b.y})), rep = fire(list, c);
         let miss = Infinity, second = -1, done = false;
         const mine = list.findIndex(b => b.id === cue.id);
         Physics.run(list, rep, bodies => {

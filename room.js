@@ -11,7 +11,7 @@
 
   // Contour of the hole in the rails: straight edges and a round bay per pocket.
   function opening(edge, grow, inward) {
-    const p = [], bays = Physics.pockets.map(h => ({x: h.x, z: h.y, r: h.r + grow, d: h.d}));
+    const p = [], bays = Physics.holes.map(h => ({x: h.x, z: h.y, r: h.r + grow, d: h.d}));
     const arc = (h, a, b) => { for (let i = 0; i <= 20; i++) { const w = a + (b - a) * i / 20; p.push([h.x + h.r * Math.cos(w), h.z + h.r * Math.sin(w)]); } };
     if (!bays.length) return [[-edge, -edge], [1000 + edge, -edge], [1000 + edge, 500 + edge], [-edge, 500 + edge]];
     const order = [0, 1, 2, 5, 4, 3];
@@ -120,7 +120,7 @@
 
     const wood = kit.batch(), rubber = kit.batch(n => .17 + .55 * Math.max(0, n.y) ** 1.5 + .05 * Math.abs(n.x)), sights = kit.batch();
     const top = new T.Shape(outline(rounded(OUT, 34)));
-    top.holes.push(new T.Path(outline(hole ? opening(BACK, 3.2, false) : opening(BACK))));
+    top.holes.push(new T.Path(outline(hole ? opening(BACK, 1.6, false) : opening(BACK))));
     wood.add(kit.slab(top, -8, TOP, 1.4), look.top);
     // The apron is a hollow frame: one looks past it down into the pockets.
     const apron = new T.Shape(outline(rounded(OUT - 2, 33)));
@@ -136,9 +136,9 @@
       for (const [x, z, turn] of [[1000 + OUT - 34, 500 + OUT - 34, 0], [1000 + OUT - 34, -OUT + 34, HALF], [-OUT + 34, -OUT + 34, PI], [-OUT + 34, 500 + OUT - 34, -HALF]])
         wood.add(cap, look.metal, x, 5, z, turn);
     }
-    const s = Physics.side, cut = Physics.jaw;
+    const s = Physics.side, cut = 17.9, mid = 4.2; // the facings as they are cut on a real table
     for (const [x, z, turn, len] of [[0, 0, 0, 1000], [1000, 0, -HALF, 500], [1000, 500, PI, 1000], [0, 500, HALF, 500]]) {
-      const pieces = !hole ? [[0, len, -14, -14]] : len === 1000 ? [[hole, 500 - s, -cut, -4], [500 + s, len - hole, -4, -cut]] : [[hole, len - hole, -cut, -cut]];
+      const pieces = !hole ? [[0, len, -14, -14]] : len === 1000 ? [[hole, 500 - s, -cut, -mid], [500 + s, len - hole, -mid, -cut]] : [[hole, len - hole, -cut, -cut]];
       for (const [a, b, da, db] of pieces) rubber.add(cushion(a, b, da, db), cloths[cloth] || cloths.grey, x, 0, z, turn);
       const c = Math.cos(turn), n = Math.sin(turn);
       for (let i = 125; i < len; i += 125) {
@@ -171,13 +171,15 @@
       new T.Mesh(sights.geometry(), new T.MeshBasicMaterial({vertexColors: true})));
 
     const pit = kit.batch(), lip = kit.batch();
-    Physics.pockets.forEach((h, i) => {
-      pit.add(new T.CylinderGeometry(h.r + 1, h.r - 2, 72, 40, 1, true), '#08080a', h.x, -36.6, h.y);
-      pit.add(new T.CircleGeometry(h.r + 3, 32).rotateX(-HALF), '#020202', h.x, -70, h.y);
-      const a = [-3 * PI / 4, -HALF, -PI / 4, 3 * PI / 4, HALF, PI / 4][i], span = i % 3 === 1 ? PI * .92 : PI * 1.36;
+    Physics.holes.forEach((h, i) => {
+      pit.add(new T.CylinderGeometry(h.r + .2, h.r - 2.6, 72, 40, 1, true), '#141110', h.x, -36, h.y);
+      pit.add(new T.CircleGeometry(h.r + 3, 32).rotateX(-HALF), '#050404', h.x, -70, h.y);
+      const a = [-3 * PI / 4, -HALF, -PI / 4, 3 * PI / 4, HALF, PI / 4][i], open = Math.acos(Math.max(-1, Math.min(1, (BACK - h.d) / (h.r + 1.6)))), span = 2 * (h.mid ? open : HALF / 2 + open);
+      // The edge of the slate with the cloth pulled over it, on the side of the bed.
+      pit.add(new T.CylinderGeometry(h.r, h.r - .4, 6, 40, 1, true, HALF - a + span / 2, 2 * PI - span), '#' + color.clone().multiplyScalar(.34).getHexString(), h.x, -3.05, h.y);
       // Leather wall above the bed, only behind the mouth.
-      pit.add(new T.CylinderGeometry(h.r + 3.1, h.r + 1, TOP + .6, 40, 1, true, HALF - a - span / 2, span), '#101012', h.x, TOP / 2 - .3, h.y);
-      lip.add(new T.RingGeometry(h.r + 2.4, h.r + 6.6, 48, 1, -(a + span / 2), span).rotateX(-HALF), '#262628', h.x, TOP + .16, h.y);
+      pit.add(new T.CylinderGeometry(h.r + 1.7, h.r + .2, TOP + .6, 40, 1, true, HALF - a - span / 2, span), '#1d1917', h.x, TOP / 2 - .3, h.y);
+      lip.add(new T.RingGeometry(h.r + 1.2, h.r + 3.7, 48, 1, -(a + span / 2), span).rotateX(-HALF), '#2b2523', h.x, TOP + .16, h.y);
     });
     if (hole) {
       base.add(new T.Mesh(pit.geometry(), new T.MeshBasicMaterial({vertexColors: true, side: T.DoubleSide})));
@@ -299,8 +301,8 @@
     scene.add(lamp);
     buildTable(mode, cloth, table);
     const place = Catalog.arenas[arena];
-    if (['club', 'saigon', 'villa', 'loft', 'terrace'].includes(place?.room || 'club')) rig.walls(1780, 1370, 620); else rig.walls(2650, 2400, 900);
-    hall = createRoom(T, kit, scene, place || Catalog.arenas.club, fresh); seats = (place || Catalog.arenas.club).seats;
+    rig.walls(...({club: [1800, 1370, 620], loft: [1760, 1370, 620], villa: [1600, 1180, 600], terrace: [1700, 1300, 620], saigon: [1720, 1270, 620]}[place?.room || 'club'] || [2650, 2400, 900]));
+    hall = createRoom(T, kit, scene, place || Catalog.arenas.club, () => { hall.warm?.(() => renderer.compile(scene, rig.cam)); fresh(); }); seats = (place || Catalog.arenas.club).seats;
     gear = createGear(T, kit, scene, mode, Physics.r, cloths[cloth] || cloths.grey);
     guides = createGuides(T, scene, Physics.r);
     figures = [0, 1].map(i => createFigure(T, scene, fresh, i)); for (const f of figures) f.cloth(new T.Color(cloths[cloth] || cloths.grey));
@@ -325,6 +327,8 @@
     if (stale) buffer();
     renderer.render(scene, cam); return busy;
   }
+  // Seen from outside: nothing may hide the table, and nothing stands right before the eye.
+  const outside = () => rig.mode === 'view' ? {near: true} : rig.mode === 'walk' ? {near: false} : null;
   // Returns true while something on screen is still easing.
   function render(s, o) {
     if (!scene) return false;
@@ -339,13 +343,13 @@
     figures.forEach((f, i) => {
       const p = people[i], line = p?.aims ? gear.line(o.cueAt || cue, s, o) : null;
       if (p) { f.set(p.who, p.name); f.room(hall.air); }
-      busy = f.update({...p, show: !!p && f.who === p.who, dt: o.dt, pace: o.pace, line, goal: line && p.to != null ? gear.line(o.cueAt || cue, s, {...o, shot: {...o.shot, angle: p.to}}) : null, seats: p?.sits ? seats : null, slot: i, sees, eye: cam, aim: rig.yaw, ball: o.follow || cue, other: figures[1 - i]}) || busy;
+      busy = f.update({...p, show: !!p && f.who === p.who, dt: o.dt, pace: o.pace, line, goal: line && p.to != null ? gear.line(o.cueAt || cue, s, {...o, shot: {...o.shot, angle: p.to}}) : null, seats: p?.sits ? seats : null, slot: i, sees, eye: cam, clear: !!outside(), aim: rig.yaw, ball: o.follow || cue, other: figures[1 - i]}) || busy;
       if (f.visible) held.push({...f.cue, turn: p.turn, club: p.club});
     });
     gear.air(hall.air);
     busy = gear.update(s, o, rig.cam, held) || busy;
     guides.update(o, rig.cam);
-    hall.view(rig.cam);
+    hall.view(rig.cam, outside());
     const need = !!(o.lesson || o.edit || o.called != null);
     layer.visible = need;
     if (need) {

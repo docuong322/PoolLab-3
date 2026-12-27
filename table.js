@@ -76,7 +76,7 @@ function annotations(l,show) {
   circle(z.x,z.y,z.r,'#87ffa128','#d2ffbd',2);
   circle(z.x,z.y,3.6,'#daffc8')
  }
- if(l.pocket!=null){const p=Physics.pockets[l.pocket];circle(p.x,p.y,p.r+3,'#f5bb231a','#ffdb5b',3)}
+ if(l.pocket!=null){const p=Physics.holes[l.pocket];circle(p.x,p.y,p.r+3,'#f5bb231a','#ffdb5b',3)}
  if(!show)return;
  if(l.guide)path(l.guide,'#ffd767e8',2.4,[6,6]);
  if(l.ghost){circle(l.ghost.x,l.ghost.y,Physics.r,'#fff0ae44','#ffcf44',1.8)}
@@ -94,7 +94,7 @@ function render(s,opts){
  ctx.lineCap='round';ctx.lineJoin='round';
  const {lesson:l,show,edit}=opts,r=Physics.r;
  annotations(l,show);
- if(opts.called!=null){const p=Physics.pockets[opts.called];circle(p.x,p.y,p.r+3,'#f5bb231a','#ffdb5b',3)}
+ if(opts.called!=null){const p=Physics.holes[opts.called];circle(p.x,p.y,p.r+3,'#f5bb231a','#ffdb5b',3)}
  if(edit)for(const b of s.balls)if(!b.out)circle(b.x,b.y,r+4,null,'#ffee84b3',2);
  if(l&&show&&l.contact)circle(l.contact.x,l.contact.y,3.4,'#ffd13d','#3c260d',.9)
 }

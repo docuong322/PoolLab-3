@@ -21,7 +21,7 @@
   const plans = {
     ngocmy: ['rose', 'veneer', 4], fury: ['ebony', 'modern', 4], peri: ['curl', 'veneer', 6], omin: ['burl', 'spear', 4], joss: ['rose', 'window', 4], mcdermott: ['curl', 'veneer', 6],
     viking: ['curl', 'spear', 5], pechauer: ['ebony', 'veneer', 4], meucci: ['curl', 'dots', 5], schon: ['rose', 'window', 6], jacoby: ['burl', 'spear', 6], longoni: ['curl', 'modern', 6],
-    p314: ['ebony', 'veneer', 4], z3: ['curl', 'spear', 4], katana: ['rose', 'blade', 4], cynergy: ['weave', 'modern', 4], ignite: ['burl', 'spear', 5], revo: ['weave', 'blade', 4]
+    rest: ['curl', 'none', 4], p314: ['ebony', 'veneer', 4], z3: ['curl', 'spear', 4], katana: ['rose', 'blade', 4], cynergy: ['weave', 'modern', 4], ignite: ['burl', 'spear', 5], revo: ['weave', 'blade', 4]
   };
   const ART = ['veneer', 'spear', 'modern', 'window', 'blade'], WOOD = ['curl', 'rose', 'burl'];
   function plan(item) {
@@ -91,6 +91,7 @@
     const other = c.createPattern(cover, 'repeat');
     // One decorated stretch: from the ring at its foot (a) to where the points end (b).
     function dress(a, b) {
+      if (p.art === 'none') return; // a plain house cue
       const long = b - a, pitch = ROUND / p.count, tones = [...l.points];
       // Spliced points: thin veneers, one inside the other, around a different wood.
       const point = (x, tip, half) => { const n = tones.length; for (let i = 0; i <= n; i++) { const k = 1 - i * .15, q = tip - (tip - a) * i * .075; c.beginPath(); poly([[x - half * k, a], [x, q], [x + half * k, a]])(); c.closePath(); c.fillStyle = i < n ? tones[i] : other; c.fill(); } };
@@ -144,7 +145,7 @@
 
   // What the lacquer does with the light of the three lamps and of the room.
   const fragment = `
-    uniform sampler2D map, strip, probe; uniform float opacity, haze, range, cut; uniform vec4 lamp; uniform vec2 lampY;
+    uniform sampler2D map, strip, probe; uniform float opacity, haze, range, cut, clear; uniform vec4 lamp; uniform vec2 lampY;
     varying vec3 n, p; varying vec2 t;
     vec3 around(vec3 d, float blur){ vec2 q = vec2(atan(d.z,d.x)*.15915494+.5, acos(clamp(d.y,-1.,1.))*.31830989); vec3 m = textureLod(probe,q,blur).rgb*range; return m*m; }
     void main(){
@@ -168,6 +169,8 @@
       c = c/(1.+max(c-vec3(.62),vec3(0.))*.75);
       // Only the part right at the eyes melts away; the rest of the cue stays in sight.
       float shown = opacity*mix(1.,smoothstep(6.,22.,distance(cameraPosition,p)),haze);
+      // Held steeply it rises in front of the eyes: from the bridge up one can look through it.
+      shown *= 1.-.84*clear*smoothstep(.20,.42,t.y);
       if (shown < .012) discard;
       gl_FragColor = vec4(c,shown);
       #include <colorspace_fragment>

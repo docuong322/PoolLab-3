@@ -26,7 +26,7 @@
   // Gravity in table units, rebound from the slate, height that clears a cushion.
   const G = 3862, BED = .5, CLEAR = 13;
   // How hard and how cleanly each cue strikes.
-  const cues = {play: {force: 1, spin: 1}, break: {force: 1.16, spin: .55}, jump: {force: 1, spin: .5}};
+  const cues = {play: {force: 1, spin: 1}, break: {force: 1.16, spin: .55}, jump: {force: 1, spin: .5}, masse: {force: 1, spin: 1}};
   // Two phones must compute the same shot to the last bit. Browsers may round
   // Math.sin and Math.exp differently, so these use only + - * / which never do.
   // x ** 2 is a call of pow, which engines round in different ways; a product is not.
@@ -43,7 +43,7 @@
     for (let i = 0; i < 8; i++) p *= p;
     return 1 / p;
   }
-  let r, diameter, diameter2, corner, side, slide, roll, pockets, jaws, rebound, grip, jawCut, facing;
+  let r, diameter, diameter2, corner, side, slide, roll, pockets, holes, jaws, rebound, grip, jawCut, facing;
   function configure(mode = '8', make = null) {
     let rc, rs, dc, ds;
     ({r, corner, side, rc, rs, dc, ds, slide, roll, rebound, grip, jaw: jawCut, facing} = {...(profiles[mode] || profiles.pool), ...make});
@@ -67,7 +67,18 @@
         }
       }
     }
-    return Object.assign(api, {r, pockets, corner, side, jaw: jawCut});
+    // What is seen of them. On a real table the slate ends behind the points of the
+    // cushions: some 38 mm at a corner, right at the points in the middle. The solver
+    // lets a ball go a little earlier; gear.js rolls it on to this edge.
+    holes = pockets.map((p, i) => {
+      const mid = i % 3 === 1, t = p.x > 500 ? -1 : 1, s = p.y > 250 ? -1 : 1;
+      if (mid) return {mid, x: 500, y: (s < 0 ? H : 0) - s*(side*.79), r: side*.8, d: side*.79, cut: 4.2};
+      // Round bay through the ends of both facings (142 degrees) and the edge of the shelf.
+      const shelf = corner*.47, e = corner - 21.8, a = corner*Math.SQRT1_2 - shelf;
+      const k = (e*e + 289 - a*a) / (34 - 2*e + 2*Math.SQRT2*a);
+      return {mid, x: (t < 0 ? W : 0) - t*k, y: (s < 0 ? H : 0) - s*k, r: a + k*Math.SQRT2, d: k, cut: 17.9};
+    });
+    return Object.assign(api, {r, pockets, holes, corner, side, jaw: jawCut});
   }
   // Every ball the solver touches has these fields in this order. Balls of the game,
   // of saves and of the aiming line grow differently; mixing them made each step
@@ -79,8 +90,28 @@
     b.rollX=s.rollX; b.rollY=s.rollY; b.twist=s.twist; b.lastRail=s.lastRail; b.railTime=s.railTime; b.out=s.out;
     if (s.rotation3d) b.rotation3d=s.rotation3d;
   }
+  /* A blow from above: el is how steeply the cue is held. Seen along the cue the tip
+     sits sy above and sx beside the middle, so
+     - the part of the blow along the bed drives the ball, cos el of it;
+     - the part into the slate throws it up again. The light jump cue is out of the way
+       at once; a playing cue stays on top and keeps the ball down (massé);
+     - height gives follow or draw whatever the slope, and side turns the ball about
+       the line of the shot (sin el), which bends its path, besides plain side spin.
+     The path ends parallel to the line from the resting point of the ball to the point
+     of the cloth the cue points at, as Coriolis found. While the ball is squeezed the
+     cloth takes a first small bite. Later bounces add their own follow in fly(). */
+  function steep(kind, blow, el, sx, sy) {
+    const [ce, se] = heading(el), jump = kind === 'jump', held = blow*.845*(1 - .14*(sx*sx+sy*sy));
+    let go = held*ce, turn = 0, top = 1.21*sy*blow*.845, bend = 1.21*sx*blow*.845*se;
+    const slipX = go - top, slipY = -bend, slip = Math.sqrt(slipX*slipX + slipY*slipY);
+    if (slip > 1e-6) {
+      const k = Math.min(.05*blow*se, slip*2/7)/slip;
+      go -= slipX*k; turn -= slipY*k; top += 2.5*slipX*k; bend += 2.5*slipY*k;
+    }
+    return {go, turn, top, bend, wz: -1.26*sx*blow*.845*ce, lift: blow*se*(jump ? .617 : .1)};
+  }
   // club: how the player's own cue passes on force and spin.
-  function shoot(balls, cueId, angle, power, sx=0, sy=0, kind='play', club=null, scoop=0) {
+  function shoot(balls, cueId, angle, power, sx=0, sy=0, kind='play', club=null, scoop=0, el=0) {
     const p = clamp(power || 0, 0, 1);
     const normal = 1 / Math.max(1, Math.sqrt(sx*sx + sy*sy));
     sx *= normal;
@@ -88,8 +119,13 @@
     const cue = cues[kind] || cues.play;
     const force = club?.force || 1, twist = cue.spin * (club?.spin || 1);
     let speed = force*cue.force*1800*p*(1+p)*(1 - .14*(sx*sx+sy*sy)), lift = Math.min(430, scoop*force*cue.force*1800*p*(1+p));
-    if (kind === 'jump') {
-      // A steep blow squeezes the ball against the slate, which throws it up.
+    let s = null;
+    if (el > 0 && (kind === 'jump' || kind === 'masse')) {
+      const hold = club?.spin || 1;
+      s = steep(kind, (kind === 'jump' ? 620 + 1500*p : 240 + 1500*p)*force, el, sx*hold, sy*hold);
+      speed = s.go; lift = s.lift;
+    } else if (kind === 'jump') {
+      // Films of older matches: a fixed slope. A steep blow squeezes the ball against the slate, which throws it up.
       const blow = (620 + 1500*p)*force;
       speed = blow*.70; lift = blow*.345 + .5*lift;
     }
@@ -109,6 +145,10 @@
       b.ry = speed * uy * sy * 1.21;
       b.wz = -speed * sx * 1.26;
       b.vz = lift;
+      if (!s) continue;
+      b.vx = s.go*ux - s.turn*uy; b.vy = s.go*uy + s.turn*ux;
+      b.rx = s.top*ux - s.bend*uy; b.ry = s.top*uy + s.bend*ux;
+      b.wz = s.wz;
     }
     return {cueId, first:null, potted:[], pots:[], railsAfter:0, railBalls:[],
       cueRails:0, hits:[], flown:[], elapsed:0, remainder:0, speed, lastHitTime:-1,
@@ -537,13 +577,13 @@
     for (let i=0;i<balls.length;i++) store(balls[i],bodies[i]);
     return rep;
   }
-  function predict(balls,cueId,angle,power,sx=0,sy=0,kind='play',reach=Infinity,club=null) {
+  function predict(balls,cueId,angle,power,sx=0,sy=0,kind='play',reach=Infinity,club=null,el=0) {
     const rack=balls.filter(b=>!b.out).map(({id,x,y})=>body({id,x,y}));
     const cue=rack.find(b=>b.id===cueId);
     const out={ghost:null,targetId:null,cue:[],object:[],land:null};
     const run=new Map([[out.cue,0],[out.object,0]]);
     if (!cue) return out;
-    const rep=shoot(rack,cueId,angle,power,sx,sy,kind,club);
+    const rep=shoot(rack,cueId,angle,power,sx,sy,kind,club,0,el);
     let target=null, cueDone=false, objDone=false, cueRails=0, objRails=0;
     function point(path,b,lag=0,force=false) {
       const x=b.x-lag*b.vx, y=b.y-lag*b.vy;
