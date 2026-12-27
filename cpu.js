@@ -6,7 +6,7 @@
    (share of the ball) are how far a stroke strays, one standard deviation. The
    head: which shots it knows and how far it thinks ahead. The numbers of the hand
    were set by letting the ranks play each other (see docs/xep-hang.md). */
-(() => {
+(part => { (globalThis.Parts ||= []).push(part); part(); })(() => {
   'use strict';
   const PI = Math.PI;
   const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
@@ -141,6 +141,8 @@
       return p;
     }
     const balls = plain(state.balls), cue = balls.find(b => b.id === state.cueId);
+    const high = (c, list) => Math.max(c.sy, PoolStick.lowest(list.find(b => b.id === cue.id), c, list));
+    const fire = (list, c) => Physics.shoot(list, cue.id, c.angle, c.power, c.sx, high(c, list), c.kind, null, 0, +PoolStick.steep(list.find(b => b.id === cue.id), c).toFixed(4));
     const legal = Rules.legalIds(state), targets = balls.filter(b => legal.includes(b.id));
     if (!cue || !targets.length) return shot(0, .3);
     if (mode === 'carom' || mode === 'three') return yield* carom();
@@ -238,8 +240,6 @@
 
     /* ---- Trying a shot ---- */
     // Close to a rail the tip cannot get low on the cue ball, for nobody.
-    const high = (c, list) => Math.max(c.sy, PoolStick.lowest(list.find(b => b.id === cue.id), c, list));
-    const fire = (list, c) => Physics.shoot(list, cue.id, c.angle, c.power, c.sx, high(c, list), c.kind, null, 0, +PoolStick.steep(list.find(b => b.id === cue.id), c).toFixed(4));
     function run(c, from = balls, exact = false) {
       const list = from.map(b => ({id: b.id, x: b.x, y: b.y}));
       if (c.place && from === balls) Object.assign(list.find(b => b.id === cue.id), c.place);
@@ -578,4 +578,4 @@
     for (;;) { const n = g.next(); if (n.done) return n.value; }
   }
   globalThis.CPU = {ranks, styles, tempers, likings, manner, rankOf, think, plan};
-})();
+});

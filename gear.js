@@ -99,6 +99,13 @@
     }`;
 
   const {length, joint, radius, kinds} = PoolStick;
+  // The painted balls outlive the equipment: another table or game does not paint them again.
+  let worn = {key: '', maps: new Map()};
+  function skinsOf(set, game) {
+    const key = set.name + '|' + game; if (worn.key === key) return worn.maps;
+    const old = worn.maps; setTimeout(() => { for (const m of old.values()) m.dispose(); }, 900);
+    worn = {key, maps: new Map()}; return worn.maps;
+  }
   function createGear(T, kit, root, mode, r, cloth) {
     const holder = new T.Group();
     holder.name = 'Balls and cue';
@@ -119,7 +126,7 @@
     }
     const pieces = new Map(), materials = new Map(), drops = [];
 
-    const skinMaps = new Map();
+    const skinMaps = skinsOf(set, isSnooker || carom ? mode : 'pool');
     function ballMaterial(id) {
       const tag = isSnooker && id > 0 && id <= 15 ? 'red' : id;
       if (materials.has(id)) return materials.get(id);
@@ -131,6 +138,7 @@
         else if ((!id || carom && id === 1) && !isSnooker) BallArt.cueSkin(c, id ? {...set, colors: [color]} : set);
         else { c.fillStyle = color; c.fillRect(0, 0, 512, 256); }
       }, {aniso: 8});
+      map.userData.keep = true;
       const m = resin(map);
       skinMaps.set(tag, map); materials.set(id, m);
       return m;
@@ -250,12 +258,7 @@
     const uv = lathe.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setY(i, steps[i % steps.length][1] / length);
     // Each cue is painted when first picked up.
-    const skins = {}, skinOf = item => skins[item.name] || paintCue(item), air = {probe: {value: null}, range: {value: 0}};
-    // Only a few painted cues are kept: each takes some room in memory.
-    function paintCue(item) {
-      const old = Object.keys(skins); if (old.length > 4) { const inUse = [stick, ...lent].map(m => m.material?.uniforms.map.value); for (const k of old) if (!inUse.includes(skins[k].map)) { skins[k].map.dispose(); skins[k].strip.dispose(); delete skins[k]; break; } }
-      return skins[item.name] = CueArt.dress(T, item);
-    }
+    const skinOf = item => CueArt.skin(T, item), air = {probe: {value: null}, range: {value: 0}};
     const blank = new T.DataTexture(new Uint8Array([70, 62, 54, 255]), 1, 1); blank.needsUpdate = true; air.probe.value = blank; air.range.value = .5;
     const wear = (m, item) => { const k = skinOf(item); m.uniforms.map.value = k.map; m.uniforms.strip.value = k.strip; };
     const skin = skinOf(Catalog.cues.play.ngocmy);
@@ -482,7 +485,7 @@
       }
     }
     // Cues of the people at the table, and the mechanical bridge for far balls.
-    const lent = []; let bridge = null, mine = null; // lết of the others, and one's own
+    const lent = [], twirl = new T.Quaternion(); let bridge = null, mine = null; // lết of the others, and one's own
     const clubOf = shot => kinds[shot.kind] && Catalog.cues[shot.kind] ? shot.kind : 'play';
     function lend(held, o) {
       while (lent.length < held.length) {
@@ -491,9 +494,9 @@
       let rest = null;
       lent.forEach((m, i) => {
         const h = held[i]; m.visible = !!h?.on; if (!m.visible) return;
-        const kind = h.turn ? clubOf(o.shot) : 'play', item = h.club || Catalog.cues[kind][Catalog.first(kind)];
+        const kind = h.what || (h.turn ? clubOf(o.shot) : 'play'), item = h.club || Catalog.cues[kind][Catalog.first(kind)];
         if (m.userData.item !== item) { m.userData.item = item; wear(m.material, item); }
-        m.scale.y = kinds[kind].long; m.position.set(...h.tip); m.quaternion.setFromUnitVectors(up, dir.set(...h.dir)); rest = rest || h.rest;
+        m.scale.y = kinds[kind].long; m.position.set(...h.tip); m.quaternion.setFromUnitVectors(up, dir.set(...h.dir)); if (h.roll) m.quaternion.multiply(twirl.setFromAxisAngle(up, h.roll)); rest = rest || h.rest;
       });
       if (rest) { bridge ||= makeRest(); setRest(bridge, rest.a, rest.dir, rest.tall, 1); }
       if (bridge) bridge.group.visible = !!rest;
@@ -562,8 +565,10 @@
       lend(held, o);
       for (const p of pieces.values()) p.body.visible = p.shadow.visible = false;
       let white = null;
+      // New balls come two in a picture, the cue ball first: painting a whole rack at once would show.
+      let made = 0, more = false;
       for (const b of s.balls) if (!b.out) {
-        if (b.id === s.cueId) white = b;
+        if (b.id === s.cueId) white = b; else if (!materials.has(b.id) && ++made > 2) { more = true; continue; }
         place(b, r + (b.z || 0), camera, o.training && b === white);
       }
       const turning = white && o.training && !o.rolling && faceCue(piece(white.id), white, s, o);
@@ -571,7 +576,7 @@
       for (const d of drops) if (s.balls.some(b => b.id === d.id && b.out)) place(d, d.z, camera, o.training && d.id === s.cueId);
       neighbours();
       if (held.some(h => h.turn)) o = {...o, cueShow: 0, armShow: 0};
-      return tools(o.cueAt || white, s, o, camera) || drops.length > 0 || turning;
+      return tools(o.cueAt || white, s, o, camera) || drops.length > 0 || turning || more;
     }
     // Makes the chalk hand in small steps between frames. True when ready.
     function prepare(ms) {
@@ -589,8 +594,7 @@
         if (drill) { drill.sphere.dispose(); drill.small.dispose(); drill.material.uniforms.map.value.dispose(); drill.material.dispose(); }
         for (const g of [sphere, small, patch, lathe, line.geometry, pool.geometry, arm.geometry, chalk.geometry, cloud.geometry]) g.dispose();
         for (const m of materials.values()) m.dispose();
-        for (const m of skinMaps.values()) m.dispose();
-        for (const s of Object.values(skins)) { s.map.dispose(); s.strip.dispose(); } blank.dispose();
+        blank.dispose();
         fist?.material.dispose(); for (const m of lent) m.material.dispose(); for (const m of [bridge, mine]) if (m) m.group.traverse(n => { if (n.geometry && n.geometry !== lathe) n.geometry.dispose(); n.material?.dispose(); }); tall?.material.dispose(); tip5.geometry.dispose(); tip5.material.dispose();
         for (const m of [dim, faint, chalk.material, cloud.material, stick.material, line.material, pool.material, arm.material]) { m.map?.dispose(); m.dispose(); }
       }};

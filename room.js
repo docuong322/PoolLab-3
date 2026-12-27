@@ -205,8 +205,8 @@
       const gl = world.getContext('webgl2', attr) || world.getContext('webgl', attr);
       if (!gl) throw new Error('no WebGL');
       renderer = new T.WebGLRenderer({canvas: world, context: gl, ...attr});
-      renderer.setClearColor(0x030304, 1);
-      world.addEventListener('webglcontextlost', e => { e.preventDefault(); key = ''; });
+      renderer.setClearColor(0x030304, 1); renderer.debug.checkShaderErrors = !!globalThis.Testing; // asking stops the page until the shader is made
+      world.addEventListener('webglcontextlost', e => { e.preventDefault(); clear(); });
       world.addEventListener('webglcontextrestored', () => window.dispatchEvent(new Event('resize')));
     } catch (e) {
       failed = true; console.warn('3D', e);
@@ -214,20 +214,61 @@
     }
     return !failed;
   }
-  function clear() {
-    if (!scene) return;
-    gear?.dispose(); guides?.dispose(); for (const f of figures) f.dispose(); figures = []; hall?.dispose?.();
-    scene.traverse(n => {
+  /* The scene is made of parts, each built anew only when something it depends on has
+     changed: other balls do not touch the room, another room does not touch the people. */
+  const held = {}; let trash = [];
+  function part(name, sig, build) {
+    const old = held[name]; if (old?.sig === sig) return false;
+    if (old) drop(name);
+    const before = new Set(scene.children), dispose = build();
+    held[name] = {sig, dispose, nodes: scene.children.filter(n => !before.has(n))};
+    return true;
+  }
+  // Taken out of sight at once, given back only after the next picture: shaders that the new
+  // part shares with the old one then need not be made again.
+  function drop(name) {
+    const {nodes, dispose} = held[name]; delete held[name];
+    for (const n of nodes) scene.remove(n);
+    trash.push(() => { dispose?.(); for (const n of nodes) free(n); });
+  }
+  let before = null;
+  const leave = () => { if (!before) return; held.before = before; before = null; drop('before'); };
+  const airNow = () => hall.air || before?.air || null;
+  function free(root) {
+    root.traverse(n => {
       n.geometry?.dispose();
       for (const m of [].concat(n.material || [])) {
-        m.map?.dispose(); m.userData.fibre?.dispose();
-        for (const u of Object.values(m.uniforms || {})) if (u.value?.isTexture) u.value.dispose();
+        if (m.map && !m.map.userData?.keep) m.map.dispose(); m.userData.fibre?.dispose();
+        for (const u of Object.values(m.uniforms || {})) if (u.value?.isTexture && !u.value.userData?.keep) u.value.dispose();
         m.dispose();
       }
     });
-    scene = stage = null;
   }
+  function clear() {
+    if (!scene) return;
+    leave(); for (const n of Object.keys(held)) drop(n);
+    for (const f of trash) f(); trash = [];
+    scene = stage = gear = guides = hall = null; figures = []; key = '';
+  }
+  // Textures and shaders are made ready before their owner comes into sight.
+  const asked = new WeakSet();
+  const soon = {
+    settle: t => renderer.initTexture(t),
+    /* Shaders are made in the background where the chip can do that. Asking for one that is not
+       ready stops the page, so each is asked for once here, one to a picture, and never in play. */
+    async ripe(root, other) {
+      for (const turn of other ? [null, other] : [null]) {
+        turn?.(); await Load.next(); if (!scene) return;
+        await Promise.race([renderer.compileAsync(root, rig.cam, scene), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
+        for (const p of [...renderer.info.programs]) if (!asked.has(p)) { asked.add(p); if (p.program) p.getUniforms(); await Load.next(); }
+      }
+    }
+  };
   let quality = 'auto', scale = 1, ratio = 1, width = 1, height = 1, frames = 0, late = 0;
+  // Watching has a resolution of its own: there two people stand in the picture and the
+  // camera moves. What one's own shot is seen in stays as sharp as the phone can.
+  let looks = 0, pace0 = [0, 0], stuck = [0, 0], from0 = [1, 1], bad = 0, sum = 0;
+  const scales = [1, .9];
   let stale = true, probes = 0, again = false, forced = null;
   // Changing the size of a canvas wipes it. Do it only when the size really
   // changed and only right before drawing, so no empty picture is ever shown.
@@ -260,20 +301,30 @@
     if (want < .6 && hz() > 70) { try { globalThis.Host?.steady(); } catch {} rate = 60; want = fit(620 / 60); }
     const next = Math.min(probes ? scale : 1, Math.max(.6, Math.round(want * 20) / 20));
     probes++;
-    if (next !== scale) { scale = next; stale = true; }
+    scales[0] = next; scales[1] = Math.min(scales[1], next); if (scales[looks] !== scale) { scale = scales[looks]; stale = true; }
   }
-  // Sustained late frames, for example on a hot phone, ask for a new probe at
-  // the next moment of rest.
-  function watch(ms) {
-    if (quality !== 'auto' || probes > 3 || !ms || ms > 250) return;
-    if (ms > 1700 / hz()) late++;
-    if (++frames < 150) return;
-    if (late > 50) again = true;
-    frames = late = 0;
+  /* Every forty pictures: did they come in time? If not, and again not, first an even
+     60 Hz instead of a ragged 90 or 120, then fewer pixels, at once and not only at the
+     next rest. Where fewer pixels do not help it is something else, and they come back. */
+  function watch(ms, now) {
+    if (quality !== 'auto') { if (scale !== 1) { scale = 1; stale = true; } return; }
+    if (now !== looks) { looks = now; frames = late = bad = sum = 0; if (scales[now] !== scale) { scale = scales[now]; stale = true; } return; }
+    if (!ms || ms > 250) return;
+    if (ms > 1500 / hz()) late++; sum += ms;
+    if (++frames < 40) return;
+    const share = late / frames, pace = sum / frames; frames = late = sum = 0;
+    if (share < .2) { bad = 0; return; }
+    if (++bad < 2 && share < .6) return;
+    bad = 0;
+    if (hz() > 70) { try { globalThis.Host?.steady(); } catch {} rate = 60; return; }
+    const least = now ? .6 : .7; if (stuck[now] > 1 || scale <= least) return;
+    if (!pace0[now]) from0[now] = scale; else if (pace > pace0[now] * .95) stuck[now]++;
+    pace0[now] = pace; scales[now] = stuck[now] > 1 ? from0[now] : Math.max(least, scale * (share > .6 ? .84 : .9)); scale = scales[now]; stale = true;
   }
+  function draw(cam) { renderer.render(scene, cam); if (trash.length) { const all = trash; trash = []; setTimeout(() => { for (const f of all) f(); }, 60); } }
   // Called when the picture comes to rest. True if it should be drawn again.
   function calm() {
-    if (!again || !scene) return false;
+    if (!again || !scene || looks) return false;
     again = false; probe();
     return stale;
   }
@@ -282,7 +333,7 @@
   // A room has arrived: draw it.
   const fresh = () => window.dispatchEvent(new Event('room'));
   function resize({mode, cloth, graphics: detail = quality, table = Catalog.plain, arena = 'club', balls = Catalog.balls.tv}) {
-    if (detail !== quality) { quality = detail; scale = 1; probes = 0; again = quality === 'auto'; }
+    if (detail !== quality) { quality = detail; scale = 1; scales[0] = 1; scales[1] = .9; pace0 = [0, 0]; stuck = [0, 0]; probes = 0; again = quality === 'auto'; }
     flat.size(mode, cloth); flat.wear(balls);
     [width, height] = forced || [Math.max(1, surface.clientWidth), Math.max(1, surface.clientHeight)];
     rig.size(width, height);
@@ -292,47 +343,62 @@
     ratio = Math.min(Math.max(1, devicePixelRatio || 1), quality === 'sharp' ? 3 : quality === 'fast' ? 1.4 : 3, Math.sqrt(limit / (width * height)));
     const next = [mode, cloth, table.name, arena, balls.name].join(':');
     if (next === key) return;
-    clear();
     key = next;
-    scene = new T.Scene();
-    scene.add(new T.HemisphereLight(0xffffff, 0x2a2a2c, 1.15));
-    const lamp = new T.DirectionalLight(0xfff6e6, 2.1);
-    lamp.position.set(120, 900, 90);
-    scene.add(lamp);
-    buildTable(mode, cloth, table);
-    const place = Catalog.arenas[arena];
-    rig.walls(...({club: [1800, 1370, 620], loft: [1760, 1370, 620], villa: [1600, 1180, 600], terrace: [1700, 1300, 620], saigon: [1720, 1270, 620]}[place?.room || 'club'] || [2650, 2400, 900]));
-    hall = createRoom(T, kit, scene, place || Catalog.arenas.club, () => { hall.warm?.(() => renderer.compile(scene, rig.cam)); fresh(); }); seats = (place || Catalog.arenas.club).seats;
-    gear = createGear(T, kit, scene, mode, Physics.r, cloths[cloth] || cloths.grey);
-    guides = createGuides(T, scene, Physics.r);
-    figures = [0, 1].map(i => createFigure(T, scene, fresh, i)); for (const f of figures) f.cloth(new T.Color(cloths[cloth] || cloths.grey));
-    hints = kit.canvas(1540, 840);
-    const map = new T.CanvasTexture(hints);
-    map.colorSpace = T.SRGBColorSpace; map.generateMipmaps = false; map.minFilter = T.LinearFilter;
-    layer = new T.Mesh(new T.PlaneGeometry(1100, 600).rotateX(-HALF), new T.MeshBasicMaterial({map, transparent: true, depthWrite: false}));
-    layer.position.set(500, .3, 250); layer.renderOrder = 2; layer.userData.sig = '';
-    scene.add(layer);
+    if (!scene) {
+      scene = new T.Scene();
+      scene.add(new T.HemisphereLight(0xffffff, 0x2a2a2c, 1.15));
+      const lamp = new T.DirectionalLight(0xfff6e6, 2.1);
+      lamp.position.set(120, 900, 90);
+      scene.add(lamp);
+    }
+    const tone = cloths[cloth] || cloths.grey, place = Catalog.arenas[arena] || Catalog.arenas.club;
+    part('table', [mode, cloth, table.name].join(), () => buildTable(mode, cloth, table));
+    // The room before stays around the table until the new one is there as a whole.
+    if (held.room && held.room.sig !== arena) { const {room} = held; delete held.room; if (hall.air) { leave(); before = {...room, air: hall.air}; } else { held.room = room; drop('room'); } }
+    part('room', arena, () => {
+      rig.walls(...({club: [1800, 1370, 620], loft: [1760, 1370, 620], villa: [1600, 1180, 600], terrace: [1700, 1300, 620], saigon: [1720, 1270, 620]}[place.room] || [2650, 2400, 900]));
+      hall = createRoom(T, kit, scene, place, () => { leave(); if (quality === 'auto' && probes < 3) again = true; fresh(); }, soon); seats = place.seats; const h = hall; return () => h.dispose();
+    });
+    if (part('gear', [mode, cloth, balls.name].join(), () => { gear = createGear(T, kit, scene, mode, Physics.r, tone); const g = gear; return () => g.dispose(); }) && stage) drop('stage'), stage = null;
+    part('guides', Physics.r, () => { guides = createGuides(T, scene, Physics.r); const g = guides; return () => g.dispose(); });
+    part('people', '', () => { figures = [0, 1].map(i => createFigure(T, scene, fresh, i, soon)); const all = figures; return () => { for (const f of all) f.dispose(); }; });
+    for (const f of figures) f.cloth(new T.Color(tone));
+    part('hints', '', () => {
+      hints = kit.canvas(1540, 840);
+      const map = new T.CanvasTexture(hints);
+      map.colorSpace = T.SRGBColorSpace; map.generateMipmaps = false; map.minFilter = T.LinearFilter;
+      layer = new T.Mesh(new T.PlaneGeometry(1100, 600).rotateX(-HALF), new T.MeshBasicMaterial({map, transparent: true, depthWrite: false}));
+      layer.position.set(500, .3, 250); layer.renderOrder = 2; scene.add(layer);
+    });
+    layer.userData.sig = ''; clearTimeout(idle); idle = setTimeout(warm, 700);
+  }
+  // Once the game stands: what only shows up later, the case of the shop above all.
+  let idle = 0;
+  function warm() {
+    if (!scene || !gear) return;
+    if (!stage) part('stage', '', () => { stage = createStage(T, scene, gear); stage.make(); });
+    soon.ripe(scene);
   }
   // Is a ball in space on the screen?
   const seenBy = new T.Frustum(), sight = new T.Matrix4(), bubble = new T.Sphere();
   const sees = (x, y, z, r) => { bubble.center.set(x, y, z); bubble.radius = r; return seenBy.intersectsSphere(bubble); };
   // The shop shows one thing at a time (stage.js).
   function display(s, o) {
-    stage ||= createStage(T, scene, gear);
-    const cam = rig.cam, who = o.stage.kind === 'people' ? o.people?.[0] : null; gear.air(hall.air);
+    if (!stage) part('stage', '', () => { stage = createStage(T, scene, gear); });
+    const cam = rig.cam, who = o.stage.kind === 'people' ? o.people?.[0] : null; gear.air(airNow());
     let busy = stage.update(o.stage, cam, o.dt);
-    figures.forEach((f, i) => { const p = i ? null : who; if (p) { f.set(p.who, p.name); f.room(hall.air); } busy = f.update({...p, show: !!p && f.who === p.who, dt: o.dt, eye: {x: 9e4, y: 0, z: 0}, line: null, ball: p?.look, other: null}) || busy; });
+    figures.forEach((f, i) => { const p = i ? null : who; if (p) { f.set(p.who, p.name); f.room(airNow()); } busy = f.update({...p, show: !!p && f.who === p.who, dt: o.dt, eye: {x: 9e4, y: 0, z: 0}, line: null, ball: p?.look, other: null}) || busy; });
     const held = figures[0].visible && o.stage.zoom < 1.5 ? [{...figures[0].cue, club: who.club}] : [];
     gear.update(s, o, cam, held); guides.update(o, cam); hall.view(cam); layer.visible = false;
     if (stale) buffer();
-    renderer.render(scene, cam); return busy;
+    draw(cam); return busy;
   }
   // Seen from outside: nothing may hide the table, and nothing stands right before the eye.
   const outside = () => rig.mode === 'view' ? {near: true} : rig.mode === 'walk' ? {near: false} : null;
   // Returns true while something on screen is still easing.
   function render(s, o) {
     if (!scene) return false;
-    watch(o.frameMs);
+    watch(o.frameMs, outside() ? 1 : 0);
     const cue = s.balls.find(b => b.id === s.cueId);
     if (o.stage) return display(s, o);
     if (stage) { stage.hide(); }
@@ -342,11 +408,11 @@
     rig.cam.updateMatrixWorld(); seenBy.setFromProjectionMatrix(sight.multiplyMatrices(rig.cam.projectionMatrix, rig.cam.matrixWorldInverse));
     figures.forEach((f, i) => {
       const p = people[i], line = p?.aims ? gear.line(o.cueAt || cue, s, o) : null;
-      if (p) { f.set(p.who, p.name); f.room(hall.air); }
-      busy = f.update({...p, show: !!p && f.who === p.who, dt: o.dt, pace: o.pace, line, goal: line && p.to != null ? gear.line(o.cueAt || cue, s, {...o, shot: {...o.shot, angle: p.to}}) : null, seats: p?.sits ? seats : null, slot: i, sees, eye: cam, clear: !!outside(), aim: rig.yaw, ball: o.follow || cue, other: figures[1 - i]}) || busy;
-      if (f.visible) held.push({...f.cue, turn: p.turn, club: p.club});
+      if (p) { f.set(p.who, p.name); f.room(airNow()); }
+      busy = f.update({pace: o.pace, ...p, show: !!p && f.who === p.who, dt: o.dt, line, goal: line && p.to != null ? gear.line(o.cueAt || cue, s, {...o, shot: {...o.shot, angle: p.to}}) : null, seats: p?.sits ? seats : null, slot: i, sees, eye: cam, clear: !!outside(), aim: rig.yaw, ball: o.follow || cue, other: figures[1 - i]}) || busy;
+      if (f.visible) held.push({...f.cue, turn: p.turn, club: p.club, what: p.what});
     });
-    gear.air(hall.air);
+    gear.air(airNow());
     busy = gear.update(s, o, rig.cam, held) || busy;
     guides.update(o, rig.cam);
     hall.view(rig.cam, outside());
@@ -361,7 +427,7 @@
     }
     if (!probes && quality === 'auto') { buffer(); probe(); }
     if (stale) buffer();
-    renderer.render(scene, rig.cam);
+    draw(rig.cam);
     return busy;
   }
   // Where a sound at (x, y) reaches the player: side and distance.

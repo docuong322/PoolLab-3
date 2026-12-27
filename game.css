@@ -78,10 +78,12 @@ svg{display:block;flex:none;width:1.4em;height:1.4em}
 #waitKeys .selected{color:#14110a;background:var(--gold)}
 /* One column beside the cue: the middle of the screen belongs to the shot. */
 /* Slope of a raised cue: a scale beside the keys, crossed out where the arm does not reach. */
-#tilt{position:absolute;right:calc(var(--r) + var(--pad-w) + 84px);bottom:calc(var(--b) + 14px);width:56px;height:min(214px,52vh);display:flex;flex-direction:column;align-items:center;gap:7px;touch-action:none;cursor:ns-resize;text-shadow:0 1px 3px #000}
+#tilt{position:absolute;right:calc(var(--r) + var(--pad-w) + 84px);bottom:calc(var(--b) + 14px);width:64px;height:min(262px,64vh);display:flex;flex-direction:column;align-items:center;gap:6px;touch-action:none;cursor:ns-resize;text-shadow:0 1px 3px #000}
 #tilt[hidden]{display:none}
-#tilt b{font-size:17px;color:var(--gold);font-variant-numeric:tabular-nums}
-#tilt small{font-size:10.5px;color:#e2dfd6;white-space:nowrap}
+#tilt b{font-size:19px;line-height:1.1;color:var(--gold);font-variant-numeric:tabular-nums}
+#tilt u{display:grid;place-items:center;width:38px;height:32px;border-radius:11px;background:var(--glass);border:1px solid var(--line);font:600 22px/1 Roboto,Arial;text-decoration:none;cursor:pointer}
+#tilt u:active{background:#e9bf5744}#tilt u.off{opacity:.35}
+#tilt small{font-size:11px;color:#e2dfd6;white-space:nowrap}
 #tilt i{position:relative;flex:1;width:26px;border-radius:13px;border:1px solid var(--line);background:linear-gradient(to top,#e9bf5766 var(--at,40%),#0b0b0dcc var(--at,40%));overflow:visible}
 #tilt i:before{content:"";position:absolute;left:-1px;right:-1px;top:-1px;bottom:var(--top,100%);border-radius:13px 13px 0 0;background:repeating-linear-gradient(135deg,#ff5b4a55 0 3px,#20090799 3px 8px)}
 #tilt i:after{content:"";position:absolute;left:50%;bottom:var(--at,40%);width:38px;height:12px;margin:0 0 -6px -19px;border-radius:6px;background:linear-gradient(#ffe9a8,#c9952f);box-shadow:0 1px 5px #000a}
@@ -107,9 +109,9 @@ svg{display:block;flex:none;width:1.4em;height:1.4em}
 #ruler:after{content:"";position:absolute;left:50%;top:3px;width:2px;height:20px;margin-left:-1px;background:var(--gold)}
 #degrees{position:absolute;left:0;right:0;bottom:1px;text-align:center;font:600 12px/15px Roboto,Arial;font-variant-numeric:tabular-nums;color:#e8e4d8}
 body.top #tools{flex-direction:row;flex-wrap:wrap;width:132px}
-#cueMenu{position:absolute;right:calc(var(--r) + var(--pad-w) + 84px);bottom:calc(var(--b) + 40px);display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px;border-radius:16px;background:#101013f2;border:1px solid var(--line);box-shadow:0 8px 30px #000a}
+#cueMenu{position:absolute;right:calc(var(--r) + var(--pad-w) + 84px);bottom:calc(var(--b) + 40px);display:grid;gap:6px;padding:8px;border-radius:16px;background:#101013f2;border:1px solid var(--line);box-shadow:0 8px 30px #000a}
 #cueMenu button{flex-direction:column;align-items:flex-start;gap:1px;padding:8px 13px;border-radius:11px;background:#ffffff0f;border:1px solid #ffffff1c;font-size:14px;text-align:left;white-space:nowrap}
-#cueMenu small{font-size:11.5px;font-weight:400;color:var(--muted)}
+#cueMenu button{min-width:196px}#cueMenu small{font-size:11.5px;font-weight:400;color:var(--muted)}#cueMenu em{font:500 11px/1.3 Roboto,Arial;color:var(--gold);opacity:.85}
 #cueMenu .selected{color:var(--gold);border-color:#e9bf5799;background:#e9bf5720}
 #stickPad{position:absolute;left:calc(var(--l) + 26px);bottom:calc(var(--b) + 20px);width:124px;height:124px;border-radius:50%;touch-action:none;background:radial-gradient(#fff1,#0c0c0e99 68%);border:1px solid #fff4}
 #stickPad i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:#f3f1ea3d;border:1px solid #fff8;pointer-events:none}
@@ -209,7 +211,7 @@ body.home #app>*:not(#world):not(#surface):not(#veil):not(#home):not(#notice){di
 .wact .primary svg{width:1.2em;height:1.2em}
 .swatch .auto{width:auto;border-radius:16px;padding:0 11px;font-size:12.5px;background:#ffffff14}
 /* What is on screen follows what the player can do. */
-body:not(.walk) #stickPad,body:not(.walk):not(.view):not(.look) #approach,body.film #tools,body.film #walkBtn,body.film #topBtn,body.film #stickPad,body.film #notice,body.walk #cuePad,body.walk #ruler,body.walk #sideKeys,body.view #tilt,body.top #tilt,body.edit #tilt,body.busy #tilt,body.view #cuePad,body.view #ruler,body.view #sideKeys,
+body:not(.walk) #stickPad,body:not(.walk):not(.view):not(.look) #approach,body.film #tools,body.film #cueView,body.edit #cueView,body.film #walkBtn,body.film #topBtn,body.film #stickPad,body.film #notice,body.walk #cuePad,body.walk #ruler,body.walk #sideKeys,body.view #tilt,body.top #tilt,body.edit #tilt,body.busy #tilt,body.view #cuePad,body.view #ruler,body.view #sideKeys,
 body.busy #approach,body.top #headBtn,body.edit #cuePad,body.edit #ruler,body.edit #sideKeys,body.top #chalkBtn,body.top #raise,body.look #cuePad,body.look #ruler,body.look #sideKeys,body.edit #guide{display:none}
 body.walk #guide,body.walk #undo,body.view #guide,body.view #undo{display:none}
 body.busy:not(.walk) #cuePad,body.busy:not(.walk) #ruler,body.busy:not(.walk) #sideKeys{opacity:0;pointer-events:none}
@@ -220,7 +222,7 @@ body.top #ruler{width:118px;left:calc(var(--l) + 10px)}
 body.pulling #sideKeys,body.pulling #tilt,body.pulling #tools,body.pulling #views,body.pulling #says,body.pulling #ruler{opacity:.25}
 #tools,#sideKeys{transition:opacity .25s}
 
-#shade{position:fixed;inset:0;z-index:20;display:grid;place-items:center;grid-template:minmax(0,1fr)/minmax(0,1fr);background:#000a;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+#shade{position:fixed;inset:0;z-index:20;display:grid;place-items:center;grid-template:minmax(0,1fr)/minmax(0,1fr);background:#050506cc;
  padding:max(10px,var(--t)) max(12px,var(--r)) max(10px,var(--b)) max(12px,var(--l))}
 #dialog{width:540px;max-width:100%;max-height:100%;overflow:hidden auto;overscroll-behavior:contain;padding:0 20px 18px;border-radius:20px;background:linear-gradient(155deg,#1c1c20,#101012 70%);border:1px solid #ffffff1f;box-shadow:0 20px 80px #000;scrollbar-width:thin}
 #dialog.wide{width:700px}
@@ -328,3 +330,16 @@ body.shopping #app>*:not(#world){visibility:hidden!important}body.shopping #veil
 .lock{position:absolute;right:5px;top:5px;min-width:24px;height:22px;padding:0 5px;border-radius:8px;display:grid;place-items:center;background:#0b0b0de0;color:var(--gold);font-style:normal;font-size:11px;font-weight:700}
 .lock svg{width:15px;height:15px}#galleryList button,.foes button{position:relative}
 .shut img{filter:grayscale(1) brightness(.62)}.mark{color:var(--gold);letter-spacing:1px;user-select:text;-webkit-user-select:text}
+
+/* One's own cue before one's eyes: nothing else is on the screen. */
+#palm{position:absolute;inset:0;pointer-events:none}
+#palmTabs{position:absolute;top:calc(var(--t) + 10px);left:50%;transform:translateX(-50%);display:flex;gap:6px}
+#palmTabs button{pointer-events:auto;min-height:38px;padding:7px 14px;border-radius:12px;font-size:13.5px;white-space:nowrap;background:var(--glass);border:1px solid var(--line)}
+#palmTabs button.selected{border-color:var(--gold);color:var(--gold)}
+#palmName{position:absolute;left:calc(var(--l) + 18px);bottom:calc(var(--b) + 14px);display:grid;gap:2px;text-shadow:0 1px 4px #000}
+#palmName b{font-size:19px}#palmName small{font-size:12.5px;color:var(--gold)}
+#palmDone{pointer-events:auto;position:absolute;right:calc(var(--r) + 16px);bottom:calc(var(--b) + 14px);min-height:44px;padding:9px 20px;border-radius:14px;font-size:15px;font-weight:600;background:var(--gold);color:#16130a}
+body.hold #views,body.hold #tools,body.hold #says,body.hold #sideKeys,body.hold #ruler,body.hold #cuePad,body.hold #tilt,body.hold #approach,body.hold .brand,body.hold #score,body.hold #waitKeys,body.hold #cueMenu{display:none}
+/* Watching the other one play: the keys lie in a row below, the picture is free. */
+body.view.busy:not(.film) #views{flex-direction:row;gap:0}
+body.view.busy:not(.film) #says{left:calc(var(--l) + 270px);bottom:calc(var(--b) + 12px)}

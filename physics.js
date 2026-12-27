@@ -2,7 +2,7 @@
    Angular velocity is stored as rim speed, so every impulse shares one unit:
    a rolling ball has (rx,ry) = (vx,vy), wz is side spin about the vertical.
    z is the height of the underside above the bed; it stays 0 except for jumps. */
-(() => {
+(part => { (globalThis.Parts ||= []).push(part); part(); })(() => {
   'use strict';
   const W = 1000, H = 500, DT = 1 / 240;
   const METRE = 393.7;
@@ -651,4 +651,4 @@
   }
   const api=globalThis.Physics={configure,shoot,step,run,predict,visualBalls,throwAngle,slip,speed:p=>1800*p*(1+p)};
   configure();
-})();
+});

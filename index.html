@@ -40,6 +40,7 @@
  </nav>
  <nav id="views" aria-label="Góc nhìn">
   <button id="autoBtn" data-icon="auto" aria-pressed="true" hidden><span>Tự xoay</span></button>
+  <button id="cueView" data-icon="gem"><span>Ngắm cơ</span></button>
   <button id="walkBtn" data-icon="walk"><span>Đi quanh</span></button>
   <button id="topBtn" data-icon="top"><span>Từ trên</span></button>
  </nav>
@@ -54,22 +55,22 @@
  <div id="sideKeys">
   <button id="headBtn" data-icon="down"><span>Cúi ngắm</span></button>
   <button id="raise" data-icon="lift" hidden><span>Dựng cơ</span></button>
-  <button id="cueBtn" data-icon="cue" hidden><span>Cơ thường</span></button>
+  <button id="cueBtn" data-icon="cue" hidden><span>Bắn thường</span></button>
   <button id="chalkBtn" data-icon="chalk"><span>Bôi lơ</span></button>
   <button id="spin"><div class="cueball"><i></i></div><span>Áp phê</span></button>
  </div>
- <div id="tilt" role="slider" tabindex="0" aria-label="Độ dốc của cơ" aria-valuemin="20" aria-valuemax="74" aria-valuenow="38" hidden><b></b><i></i><small></small></div>
+ <div id="tilt" role="slider" tabindex="0" aria-label="Góc dựng cơ" aria-valuemin="20" aria-valuemax="74" aria-valuenow="38" hidden><b></b><u data-step="1">+</u><i></i><u data-step="-1">−</u><small></small></div>
  <div id="cueMenu" hidden>
-  <button data-cue="play"><b>Cơ thường</b><small>Chính xác, đủ xoáy</small></button>
-  <button data-cue="break"><b>Cơ phá</b><small>Mạnh hơn, ít xoáy</small></button>
-  <button data-cue="jump"><b>Cơ nhảy</b><small>Bi cái bay qua bi cản</small></button>
-  <button data-cue="masse"><b>Masse</b><small>Dốc cơ, bi cái đi cong</small></button>
+  <button data-cue="play"><b>Bắn thường</b><small>Cơ nằm ngang</small><em></em></button>
+  <button data-cue="jump"><b>Nhảy bi</b><small>Bi cái bay qua bi cản</small><em></em></button>
+  <button data-cue="masse"><b>Masse</b><small>Dựng cơ, bi cái đi cong</small><em></em></button>
  </div>
  <div id="cuePad" role="slider" tabindex="0" aria-label="Cơ. Kéo xuống rồi đẩy lên để đánh" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
   <strong id="amount"></strong>
   <div class="slot"><div id="fill"></div><div class="tip"></div><div id="grip"></div></div>
   <span id="padHint">Kéo xuống<br>đẩy lên</span>
  </div>
+ <div id="palm" hidden><div id="palmTabs"></div><div id="palmName"></div><button id="palmDone">Cất cơ</button></div>
  <div id="tray" hidden aria-label="Khay bi"><p>Chạm để thêm, bớt bi</p><div id="trayBalls"></div><button id="trayClear">Dọn hết</button><button id="traySave">Lưu thế</button></div>
  <div id="waitKeys" hidden>
   <button data-pace="1" aria-label="Tốc độ thật">1×</button><button data-pace="2" aria-label="Nhanh gấp 2">2×</button><button data-pace="4" aria-label="Nhanh gấp 4">4×</button><button data-pace="8" aria-label="Nhanh gấp 8">8×</button>
@@ -108,13 +109,14 @@ try{new Function('a','return a?.b??0');if(!CSS.supports('inset','0'))throw 0}cat
 </script>
 <div id="gallery" hidden>
  <div id="galleryPad" role="img" aria-label="Vật phẩm 3D. Vuốt để xoay, hai ngón để phóng to."></div>
- <header><b>Cửa hàng</b><span id="galleryCoins"></span><nav id="galleryTabs" class="seg"></nav><button class="iconbtn" id="galleryClose" aria-label="Đóng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
+ <header><b id="galleryHead">Cửa hàng</b><span id="galleryCoins"></span><nav id="galleryTabs" class="seg"></nav><button class="iconbtn" id="galleryClose" aria-label="Đóng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
  <div id="galleryList"></div>
  <section id="galleryCard"></section>
  <p id="galleryHint">Vuốt để xoay, hai ngón để phóng to, chạm đúp để nhìn gần</p>
 </div>
 <div id="shade" hidden><section id="dialog" role="dialog" aria-modal="true" aria-labelledby="title"></section></div>
 <script src="build.js"></script>
+<script src="helper.js"></script>
 <script src="physics.js"></script>
 <script src="catalog.js"></script>
 <script src="rules.js"></script>
@@ -125,10 +127,12 @@ try{new Function('a','return a?.b??0');if(!CSS.supports('inset','0'))throw 0}cat
 <script src="three.min.js"></script>
 <script src="kit.js"></script>
 <script src="stick.js"></script>
+<script src="mind.js"></script>
 <script src="table.js"></script>
 <script src="arm.js"></script>
 <script src="balls.js"></script>
 <script src="people.js"></script>
+<script src="motif.js"></script>
 <script src="cue.js"></script>
 <script src="gear.js"></script>
 <script src="spin.js"></script>

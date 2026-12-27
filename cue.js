@@ -3,25 +3,42 @@
    A cue is painted along its length, s: 0 at the tip, 564 at the bumper, joint in
    the middle. In the game the shaft is drawn shorter than in life, so the painted
    part stays in the picture; PoolStick.joint says where the halves meet there. */
-(() => {
+(part => { globalThis.CuePart = part; part(); })(() => {
   'use strict';
   const {length, joint} = PoolStick, W = 512, H = 4096, HALF = length / 2, ROUND = 31.4;
-  const {mix, clamp} = Ease;
+  const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const canvas = (w, h) => { if (typeof document === 'undefined') return new OffscreenCanvas(w, h); const el = document.createElement('canvas'); el.width = w; el.height = h; return el; };
   // Row of the picture for a place s, and back.
   const across = s => s < HALF ? s / HALF * joint : joint + (s - HALF) / HALF * (length - joint);
   const rgb = h => { const v = parseInt(h.slice(1, 7), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
   const random = seed => () => (seed = Math.imul(seed ^ seed >>> 15, 2246822519) + 0x9e3779b9 | 0, ((seed ^ seed >>> 13) >>> 0) / 4294967296);
   const hash = t => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
-  // Smooth noise that meets itself around the cue.
-  function noise(seed, nx, ny) {
-    const r = random(seed), g = Float32Array.from({length: nx * ny}, r);
-    return (x, y) => { x = (x % 1 + 1) % 1 * nx; y = clamp(y, 0, .9999) * (ny - 1); const i = x | 0, j = y | 0, u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), k = (i + 1) % nx, n = j + 1; return (g[j * nx + i] * (1 - a) + g[j * nx + k] * a) * (1 - b) + (g[n * nx + i] * (1 - a) + g[n * nx + k] * a) * b; };
+  /* Smooth noise that meets itself around the cue, read row by row: what depends only on the
+     column is worked out once, what depends only on the row once per row. */
+  function noise(seed, nx, ny, w, shift = 0) {
+    const r = random(seed), g = Float32Array.from({length: nx * ny}, r), at = new Uint8Array(w), then = new Uint8Array(w), part = new Float32Array(w), line = new Float32Array(nx);
+    for (let i = 0; i < w; i++) { const x = ((i / w + shift) % 1 + 1) % 1 * nx, k = x | 0, u = x - k; at[i] = k; then[i] = (k + 1) % nx; part[i] = u * u * (3 - 2 * u); }
+    return {row(y) { y = clamp(y, 0, .9999) * (ny - 1); const j = y | 0, v = y - j, b = v * v * (3 - 2 * v); for (let i = 0; i < nx; i++) line[i] = g[j * nx + i] * (1 - b) + g[(j + 1) * nx + i] * b; }, get(i) { const a = line[at[i]]; return a + (line[then[i]] - a) * part[i]; }};
   }
   // Which wood a cue is made of, and how it is decorated.
   const plans = {
     ngocmy: ['rose', 'veneer', 4], fury: ['ebony', 'modern', 4], peri: ['curl', 'veneer', 6], omin: ['burl', 'spear', 4], joss: ['rose', 'window', 4], mcdermott: ['curl', 'veneer', 6],
     viking: ['curl', 'spear', 5], pechauer: ['ebony', 'veneer', 4], meucci: ['curl', 'dots', 5], schon: ['rose', 'window', 6], jacoby: ['burl', 'spear', 6], longoni: ['curl', 'modern', 6],
+    longvan: ['lac', 'figure', 4], hoalong: ['lac', 'figure', 4], phuong: ['lac', 'figure', 4], vumon: ['lac', 'figure', 4], sen: ['lac', 'figure', 4], dongson: ['lac', 'figure', 4], canhlac: ['lac', 'figure', 4], neon: ['weave', 'figure', 4], club: ['ebony', 'veneer', 4],
     rest: ['curl', 'none', 4], p314: ['ebony', 'veneer', 4], z3: ['curl', 'spear', 4], katana: ['rose', 'blade', 4], cynergy: ['weave', 'modern', 4], ignite: ['burl', 'spear', 5], revo: ['weave', 'blade', 4]
+  };
+  /* PoolLab's own cues: which figure (motif.js) is laid into the lacquer, and its colours. */
+  const gold = ['#7a4a10', '#d79b2c', '#ffe08a'];
+  const figures = {
+    longvan: ['dragon', {turns: 2.55, gold: ['#8a5210', '#dc9f2e', '#ffe596'], fin: ['#c8321e', '#f08a2c'], belly: '#f3e2b4', eye: '#d0201a', pearl: '#ff5a3a', cloud: ['#2b4a78', '#8fb6e0']}],
+    hoalong: ['dragon', {turns: 2.55, gold: ['#5a0c0c', '#c3221c', '#ff8a4a'], fin: ['#f2a02c', '#ffd35e'], belly: '#f7c98a', eye: '#ffcf3a', pearl: '#ffd24a', cloud: ['#3a1212', '#a3402a']}],
+    phuong: ['phoenix', {gold: ['#8a4a10', '#e2a030', '#ffe59a'], tail: ['#ffb02e', '#e8402a', '#1d9a9a'], eyes: ['#12808e', '#152a6a'], wing: ['#b8161c', '#f07a26', '#ffc648', '#12858c'], body: ['#d8381e', '#ef7a2a'], curl: '#c9762e'}],
+    vumon: ['carp', {sea: ['#0d2f5c', '#0a5a78', '#0a2348', '#0f6f86'], rim: '#dfe7ee', fish: [['#fdf6ea', '#e2501e', [[.12, 0, 2.6, 2.4], [.40, 1, 2.7, 3.2], [.72, -.6, 1.8, 2.4]]], ['#fbf4e6', '#c4161c', [[.10, .6, 2.2, 2.6], [.52, -.8, 2.4, 3.0]]], ['#f3a23a', '#e8641c', [[.3, 0, 2.2, 3.4], [.66, .5, 1.6, 2.2]]]]}],
+    sen: ['lotus', {gold: ['#7a4a10', '#c99a3a', '#f3d684'], leaf: ['#1d6f5c', '#2c9a80'], blush: '#f4a8c4'}],
+    dongson: ['drum', {gold: ['#5a3c14', '#b98434', '#f2cd86']}],
+    canhlac: ['drum', {gold: ['#123c3a', '#5fa79a', '#d8f4e6']}],
+    neon: ['neon', {lines: ['#22e6ff', '#22e6ff', '#ff3fb4', '#8d6bff']}],
+    club: ['club', {gold}]
   };
   const ART = ['veneer', 'spear', 'modern', 'window', 'blade'], WOOD = ['curl', 'rose', 'burl'];
   function plan(item) {
@@ -29,42 +46,47 @@
     const own = plans[item.id] || [plain ? 'weave' : dark ? 'ebony' : WOOD[h % 3], ART[(h >> 4) % 5], 4 + (h >> 8) % 2 * 2];
     return {wood: own[0], art: own[1], count: own[2], seed: h};
   }
-  // A stretch of wood, pixel by pixel. figure: rose, ebony, curl, burl or weave.
-  function wood(c, y0, y1, colors, figure, seed, light = 1) {
-    const w = W / 2, h = Math.max(1, y1 - y0 >> 1), img = c.createImageData(w, h), d = img.data;
-    const [a, b, e] = colors.map(rgb), big = noise(seed, 5, 14), mid = noise(seed + 1, 11, 60), fine = noise(seed + 2, 128, 40), knot = noise(seed + 3, 9, 36), tiny = noise(seed + 4, 64, 700);
+  // A stretch of wood, pixel by pixel. figure: rose, ebony, curl, burl, weave, or lac for lacquer in layers.
+  function* wood(c, y0, y1, colors, figure, seed, light = 1) {
+    const w = W / 2, h = Math.max(1, y1 - y0 >> 1), img = c.createImageData(w, h), d = img.data, TAU = 6.283;
+    const [a, b, e] = colors.map(rgb), big = noise(seed, 5, 14, w), mid = noise(seed + 1, 11, 60, w), fine = noise(seed + 2, 128, 40, w), knot = noise(seed + 3, 9, 36, w), tiny = noise(seed + 4, 64, 700, w), far = noise(seed, 5, 14, w, .3);
+    const curl = figure === 'curl', burl = figure === 'burl', rose = figure === 'rose', lines = burl ? 6 : 9, wild = burl ? 3.2 : .8, deep = .22 * (figure === 'ebony' ? .35 : 1), g = light * 1.18;
+    // The colours for t from 0 to 1, looked up instead of mixed for every pixel.
+    const tone = new Uint8ClampedArray(1024 * 3); for (let k = 0; k < 1024; k++) { const t = k / 1023, s = t < .5 ? t * 2 : (t - .5) * 2, p = t < .5 ? a : b, q = t < .5 ? b : e; for (let n = 0; n < 3; n++) tone[k * 3 + n] = mix(p[n], q[n], s) * g; }
     for (let j = 0, k = 0; j < h; j++) {
-      const v = j / h;
+      const v = j / h; if (figure !== 'weave') { big.row(v); mid.row(v); fine.row(v); tiny.row(v); if (curl) far.row(v); if (burl) knot.row(v); }
       for (let i = 0; i < w; i++, k += 4) {
-        const u = i / w; let t, f = 0;
+        let t, f = 0;
         if (figure === 'weave') {
-          const p = i >> 2, q = j >> 2, over = (p + q >> 1) & 1; t = .45 + (over ? .16 : -.16) + .08 * Math.sin((over ? i : j) * 1.57); f = 0;
+          const over = ((i >> 2) + (j >> 2) >> 1) & 1; t = .45 + (over ? .16 : -.16) + .08 * Math.sin((over ? i : j) * 1.57);
         } else {
-          const bend = big(u, v), lines = figure === 'burl' ? 6 : 9, ring = Math.sin((bend * lines + mid(u, v) * (figure === 'burl' ? 3.2 : .8)) * 6.283);
-          t = .42 + .22 * ring * (figure === 'ebony' ? .35 : 1) + .34 * (fine(u, v) - .5) + .20 * (tiny(u, v) - .5);
-          if (figure === 'curl') f = .26 * Math.sin((v * h * .115 + mid(u, v) * 3.4 + 1.3 * Math.sin(u * 12.566 + bend * 5)) * 1.0) * (.5 + big(u + .3, v));
-          if (figure === 'burl') { const n = knot(u, v); f = -.55 * Math.max(0, n - .66) * 2.4 + .16 * Math.sin(n * 34); }
-          if (figure === 'rose') f = -.36 * Math.max(0, Math.sin(bend * 40 + fine(u, v) * 2.5) - .45);
+          const bend = big.get(i), m = mid.get(i), n = fine.get(i);
+          if (figure === 'lac') t = clamp(.30 + .62 * (bend - .3) + .16 * (m - .5) + .05 * (tiny.get(i) - .5), 0, 1); else t = .42 + deep * Math.sin((bend * lines + m * wild) * TAU) + .34 * (n - .5) + .20 * (tiny.get(i) - .5);
+          if (curl) f = .26 * Math.sin(j * .115 + m * 3.4 + 1.3 * Math.sin(i / w * 12.566 + bend * 5)) * (.5 + far.get(i));
+          else if (burl) { const q = knot.get(i); f = -.55 * Math.max(0, q - .66) * 2.4 + .16 * Math.sin(q * 34); }
+          else if (rose) f = -.36 * Math.max(0, Math.sin(bend * 40 + n * 2.5) - .45);
         }
-        t = clamp(t - f, 0, 1); const s = t < .5 ? t * 2 : (t - .5) * 2, p = t < .5 ? a : b, q = t < .5 ? b : e, g = light * 1.18;
-        d[k] = mix(p[0], q[0], s) * g; d[k + 1] = mix(p[1], q[1], s) * g; d[k + 2] = mix(p[2], q[2], s) * g; d[k + 3] = 255;
+        const at = (clamp(t - f, 0, 1) * 1023 + .5 | 0) * 3;
+        d[k] = tone[at]; d[k + 1] = tone[at + 1]; d[k + 2] = tone[at + 2]; d[k + 3] = 255;
       }
+      if (!(j & 31)) yield;
     }
-    const t = document.createElement('canvas'); t.width = w; t.height = h; t.getContext('2d').putImageData(img, 0, 0);
+    const t = canvas(w, h); t.getContext('2d').putImageData(img, 0, 0);
     c.imageSmoothingEnabled = true; c.drawImage(t, 0, y0, W, y1 - y0);
   }
   /* c: the picture, m: a narrow strip that tells the lacquer what it covers:
      red metal, green rough, blue thread. */
-  function paint(el, strip, item) {
+  function* paint(el, strip, item) {
     const l = item.look, p = plan(item), c = el.getContext('2d'), m = strip.getContext('2d'), r = random(p.seed + 5), carbon = l.shaft === '#101114';
-    el.width = W; el.height = H; strip.width = 4; strip.height = H / 2;
+    const figure = figures[item.id], MW = figure ? 256 : 4;
+    el.width = W; el.height = H; strip.width = MW; strip.height = H / 2;
     const Y = s => across(s) / length * H, X = a => a / ROUND * W;
-    const mark = (a, b, metal, rough, thread = 0) => { m.fillStyle = 'rgb(' + [metal, rough, thread].map(v => Math.round(v * 255)) + ')'; m.fillRect(0, Y(a) / 2, 4, (Y(b) - Y(a)) / 2 + .6); };
+    const mark = (a, b, metal, rough, thread = 0) => { m.fillStyle = 'rgb(' + [metal, rough, thread].map(v => Math.round(v * 255)) + ')'; m.fillRect(0, Y(a) / 2, MW, (Y(b) - Y(a)) / 2 + .6); };
     const band = (a, b, f) => { c.fillStyle = f; c.fillRect(0, Y(a), W, Y(b) - Y(a) + .5); };
     mark(0, length, 0, .16);
     // Shaft.
-    if (carbon) { wood(c, 0, Y(HALF) | 0, ['#26282d', '#17181c', '#0b0c0e'], 'weave', p.seed, 1); mark(0, HALF, 0, .34); }
-    else { wood(c, 0, Y(HALF) | 0, ['#efd3a0', '#e2bf86', '#cfa467'], 'straight', p.seed, 1); mark(0, HALF, 0, .30); }
+    if (carbon) { yield* wood(c, 0, Y(HALF) | 0, ['#26282d', '#17181c', '#0b0c0e'], 'weave', p.seed, 1); mark(0, HALF, 0, .34); }
+    else { yield* wood(c, 0, Y(HALF) | 0, ['#efd3a0', '#e2bf86', '#cfa467'], 'straight', p.seed, 1); mark(0, HALF, 0, .30); }
     band(0, 2.6, '#2f6d94'); band(1.9, 2.9, '#5a3a24'); mark(0, 2.9, 0, 1);
     band(2.9, carbon ? 6.5 : 12.6, l.ferrule); mark(2.9, 12.6, 0, .2); band(carbon ? 6.5 : 12.6, carbon ? 6.9 : 12.9, '#0007');
     const silver = l.ring, metal = (a, b, f = silver) => { const g = c.createLinearGradient(0, Y(a), 0, Y(b)); g.addColorStop(0, '#fff8'); g.addColorStop(.3, '#fff0'); g.addColorStop(1, '#0006'); band(a, b, f); band(a, b, g); mark(a, b, .85, .22); };
@@ -77,7 +99,7 @@
     band(HALF - 4.4, HALF - .1, carbon ? '#1d1e22' : '#f1ede0'); metal(HALF - 1.6, HALF - .1, '#cfd2d6');
     // Butt.
     const end = 547, w0 = 372, w1 = 462, wrap = l.wrap !== 'none';
-    wood(c, Y(HALF) | 0, Y(end) + 2 | 0, l.wood, p.wood, p.seed + 40, p.wood === 'ebony' ? 1.35 : 1.5);
+    yield* wood(c, Y(HALF) | 0, Y(end) + 2 | 0, l.wood, p.wood, p.seed + 40, p.wood === 'ebony' ? 1.35 : 1.5);
     metal(HALF, HALF + 7.2, l.joint); band(HALF + 2.2, HALF + 2.6, '#0008'); band(HALF + 4.6, HALF + 5, '#0008');
     const inside = p.wood === 'ebony' || p.wood === 'weave' && rgb(l.wood[0])[0] < 90 ? ['#c98a48', '#a5672e', '#6d3d17'] : ['#2b211c', '#17110e', '#0a0706'];
     // Something set into the wood: a hair of glue around it keeps it apart.
@@ -87,7 +109,7 @@
     const gem = (a, s, wa, ws, f) => set(poly([[a - wa, s], [a, s - ws], [a + wa, s], [a, s + ws]]), f || pearl(X(a), Y(s), 40));
     const dot = (a, s, k, f) => set(() => c.ellipse(X(a), Y(s), X(k), Y(s + k) - Y(s), 0, 0, 6.2832), f || pearl(X(a), Y(s), 26));
     const turn = f => { for (let i = -1; i <= p.count; i++) f(ROUND * (i + .5) / p.count, i & 1); };
-    const cover = document.createElement('canvas'); cover.width = W; cover.height = 1400; wood(cover.getContext('2d'), 0, 1400, inside, p.wood === 'ebony' ? 'curl' : 'rose', p.seed + 9, 1.2);
+    const cover = canvas(W, 1400); yield* wood(cover.getContext('2d'), 0, 1400, inside, p.wood === 'ebony' ? 'curl' : 'rose', p.seed + 9, 1.2);
     const other = c.createPattern(cover, 'repeat');
     // One decorated stretch: from the ring at its foot (a) to where the points end (b).
     function dress(a, b) {
@@ -123,8 +145,11 @@
         turn((x, odd) => { for (let i = 0; i < 5; i++) { const s = a + long * (.06 + i * .13), h = pitch * .5, k = long * .13, t = long * (.052 - i * .007); set(poly([[x - h, s], [x, s + k], [x + h, s], [x + h, s + t], [x, s + k + t], [x - h, s + t]]), i % 2 ? tones[1] || silver : tones[0], '#0000', .1); } if (odd) gem(x, a + long * .86, pitch * .07, Math.abs(long) * .07, silver); });
       }
     }
-    dress(wrap ? w0 : 392, HALF + 12); dress(wrap ? 470 : 456, 538);
-    ring(HALF + 8.2, 4.2, 20); if (wrap) { ring(w0 - 5, 4.6); ring(w1 + .4, 4.6); } else { ring(394, 4.6); ring(450, 4.6); }
+    const open = !!figure && !wrap;
+    if (!open) { dress(wrap ? w0 : 392, HALF + 12); if (!figure) dress(wrap ? 470 : 456, 538); }
+    // One figure from the joint to the end, or only on the sleeve below the wrap.
+    if (figure) yield* Motif[figure[0]](Motif.pen(c, m, length, r), across(open ? HALF + 12.6 : 467), across(540), figure[1]);
+    ring(HALF + 8.2, 4.2, 20); if (wrap) { ring(w0 - 5, 4.6); ring(w1 + .4, 4.6); } else if (!open) { ring(394, 4.6); ring(450, 4.6); }
     if (wrap) {
       const sport = l.wrap === 'sport'; band(w0 - .4, w1 + .4, sport ? '#121214' : '#1b1c20'); mark(w0 - .4, w1 + .4, 0, sport ? .8 : .95, sport ? .45 : 1);
       if (sport) for (let y = Y(w0), i = 0; y < Y(w1); y += 9, i++) for (let x = (i & 1) * 9; x < W; x += 18) { c.fillStyle = '#ffffff14'; c.fillRect(x, y, 9, 4.5); }
@@ -150,7 +175,7 @@
     vec3 around(vec3 d, float blur){ vec2 q = vec2(atan(d.z,d.x)*.15915494+.5, acos(clamp(d.y,-1.,1.))*.31830989); vec3 m = textureLod(probe,q,blur).rgb*range; return m*m; }
     void main(){
       vec3 N = normalize(n), V = normalize(cameraPosition-p), T = normalize(cross(N,cross(normalize(dFdx(p)*dFdy(t.y)-dFdy(p)*dFdx(t.y)+1e-6),N)));
-      vec3 kind = texture2D(strip,vec2(.5,t.y)).rgb; float metal = kind.r, rough = kind.g;
+      vec3 kind = texture2D(strip,t).rgb; float metal = kind.r, rough = kind.g;
       // The thread of the wrap: fine ridges around the cue, gone where they cannot be seen.
       float w = t.y*3780., tiny = 1.-smoothstep(.5,2.2,fwidth(w)); N = normalize(N+T*sin(w)*.34*kind.b*tiny);
       vec3 base = texture2D(map,t).rgb; base *= 1.-.18*kind.b*tiny*(.5+.5*cos(w));
@@ -175,14 +200,44 @@
       gl_FragColor = vec4(c,shown);
       #include <colorspace_fragment>
     }`;
-  globalThis.CueArt = {
-    across, HALF, paint, fragment,
-    // Picture and strip of one cue as textures.
-    dress(T, item) {
-      const el = document.createElement('canvas'), st = document.createElement('canvas'); paint(el, st, item);
-      const map = new T.CanvasTexture(el), strip = new T.CanvasTexture(st);
-      for (const x of [map, strip]) { x.flipY = false; x.anisotropy = 8; x.wrapS = T.RepeatWrapping; } map.colorSpace = T.SRGBColorSpace; strip.generateMipmaps = false; strip.minFilter = T.LinearFilter;
-      return {map, strip};
+  /* Cues that were painted once are kept for as long as the game runs, whatever is built
+     anew around them. Painting takes a while, so a worker does it; until it is done, the
+     textures hold the plain colours of the cue and then become the finished ones. */
+  const skins = new Map(), queue = [], KEEP = 8; let busy = false, helper = null;
+  function plain(item) {
+    const l = item.look, el = canvas(2, 256), c = el.getContext('2d'), Y = s => across(s) / length * 256, wrap = l.wrap !== 'none';
+    for (const [s, f] of [[0, '#2f6d94'], [3, l.ferrule], [12, l.shaft === '#101114' ? '#17181c' : '#e2bf86'], [HALF - 4, '#f1ede0'], [HALF, l.joint], [HALF + 7, l.wood[0]], [372, wrap ? '#1b1c20' : l.wood[1]], [462, l.wood[1]], [547, '#0c0c0e']]) { c.fillStyle = f; c.fillRect(0, Y(s), 2, 256); }
+    const st = canvas(4, 4), m = st.getContext('2d'); m.fillStyle = 'rgb(0,60,0)'; m.fillRect(0, 0, 4, 4);
+    return [el, st];
+  }
+  // A texture gets another picture of another size: the chip has to forget the old one first.
+  const put = (t, img) => { t.dispose(); t.image = img; t.needsUpdate = true; };
+  const here = async item => { const el = canvas(W, H), st = canvas(4, H / 2), step = Load.bites(4); for (const _ of paint(el, st, item)) await step(); return {map: el, strip: st}; };
+  async function work() {
+    if (busy) return; busy = true;
+    helper ||= Helper(() => [stickPart(), MotifPart, CuePart], item => {
+      const el = new OffscreenCanvas(512, 4096), st = new OffscreenCanvas(4, 2048); for (const _ of CueArt.paint(el, st, item));
+      const map = el.transferToImageBitmap(), strip = st.transferToImageBitmap(); return [{map, strip}, [map, strip]];
+    });
+    while (queue.length) {
+      const k = queue.pop(); let done = null;
+      if (typeof OffscreenCanvas !== 'undefined' && globalThis.createImageBitmap) try { done = await helper.ask({id: k.item.id, name: k.item.name, look: k.item.look}); } catch {}
+      done ||= await here(k.item);
+      await Load.next(); put(k.map, done.map); put(k.strip, done.strip); k.ready = true; window.dispatchEvent(new Event('room'));
     }
-  };
-})();
+    busy = false;
+  }
+  const stickPart = () => new Function('globalThis.PoolStick = {length: ' + length + ', joint: ' + joint + '};');
+  // The textures of a cue. first: it is wanted now, before those only asked for in advance.
+  function skin(T, item, first = true) {
+    let k = skins.get(item.name);
+    if (k) { skins.delete(item.name); skins.set(item.name, k); const i = queue.indexOf(k); if (first && i >= 0) { queue.splice(i, 1); queue.push(k); } return k; }
+    const [el, st] = plain(item), map = new T.Texture(el), strip = new T.Texture(st);
+    for (const x of [map, strip]) { x.flipY = false; x.anisotropy = 8; x.wrapS = T.RepeatWrapping; x.needsUpdate = true; x.userData.keep = true; } map.colorSpace = T.SRGBColorSpace; strip.generateMipmaps = false; strip.minFilter = T.LinearFilter;
+    k = {item, map, strip, ready: false}; skins.set(item.name, k); if (first) queue.push(k); else queue.unshift(k);
+    // The one not used for longest goes. Should it still be in somebody's hand, it is only sent to the chip again.
+    if (skins.size > KEEP) for (const [n, o] of skins) if (o !== k && o.ready && o.item.id !== 'rest') { o.map.dispose(); o.strip.dispose(); skins.delete(n); break; }
+    work(); return k;
+  }
+  globalThis.CueArt = {across, HALF, paint, fragment, skin};
+});

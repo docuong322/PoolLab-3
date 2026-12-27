@@ -14,6 +14,7 @@ const icons={
  undo:'<path d="M9 5 3 11l6 6M3 11h11q7 0 7 8"/>',
  book:'<path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1Zm0 0v14"/>',
  aim:'<circle cx="12" cy="12" r="7.4"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/>',
+ gem:'<path d="M4 20 15 9M13 7l4 4M15.500 8.500l3-3M18 3.500v-2M20.500 6h2M20 4l1.300-1.300"/>',
  walk:'<circle cx="13" cy="4" r="2"/><path d="m9 21 3-6-2-4 1-4 3 1 2 4 3 1M10 11l-3 2v3m5-1 3 2 1 4"/>',
  auto:'<path d="M20 12a8 8 0 0 1-14.300 4.900M4 12a8 8 0 0 1 14.300-4.900"/><path d="M18.500 2.800v4.400h-4.400M5.500 21.200v-4.400h4.400"/><circle cx="12" cy="12" r="1.700" fill="currentColor"/>',
  top:'<rect x="2" y="6" width="20" height="12" rx="2.5"/><path d="M12 6v2m0 8v2"/><circle cx="8" cy="12" r="1.3" fill="currentColor"/><circle cx="16" cy="11" r="1.3" fill="currentColor"/>',
@@ -51,7 +52,7 @@ if(!pref.own){pref.own=true;if(pref.avatar==='dang')pref.avatar='toi'}
 // Players got other names and codes in 2.12; the test build brings a list of the old ones.
 for(const [a,b] of Object.entries(globalThis.PoolBuild?.moved||{}))for(const k of['called','ways'])if(a in pref[k]){pref[k][b]??=pref[k][a];delete pref[k][a]}
 const savePrefs=()=>put('prefs2',pref);
-const APP=Object.assign({name:'PoolLab',version:'2.14.0',site:''},globalThis.PoolBuild),WEB=/^http/.test(location.protocol);
+const APP=Object.assign({name:'PoolLab',version:'2.16.0',site:''},globalThis.PoolBuild),WEB=/^http/.test(location.protocol);
 const updateWeb=WEB?'Hãy cập nhật iOS hoặc trình duyệt':'Hãy cập nhật “Android System WebView” trên CH Play';
 // The real height of the window; on an iPhone 100vh also counts what the bars of Safari hide.
 const tall=()=>document.documentElement.style.setProperty('--vh',innerHeight/100+'px');tall();window.addEventListener('resize',tall);
@@ -66,6 +67,7 @@ let race=newRace(),me=0,net=null;
 let state,kind='cpu',shot,history=[],count=0,li=-1,lesson=null,show=true,editing=false,report=null,botAt=0,demo=false;
 let saving=null; // while a film goes to the gallery
 let frame,previous=0,dirty=true,shape,trail=[],toastTimer,modal='',pendingLesson=false;
+let palm=null,chalkUp=0,chalkBy=0,leap=0,late=0;
 let aimTo=0,backAt=0,riseAt=0,hitAt=0,struck=null,drag=null,pinch=null,uiKey='',lastTick=0,restAt=0;
 let tick0=0,slotH=0,scoreHtml='',sinceChalk=0;
 const chalk={want:false,t:0,beat:0};
@@ -90,7 +92,7 @@ const REST=7,DRAW=112;
 const stroke={phase:'idle',pull:0,to:0,peak:0,last:0,power:0,t:0,from:0,id:null,y0:0,samples:[]};
 const capOf=pull=>clamp(.04+.96*Math.pow(clamp(pull/DRAW,0,1),1.3),.04,1);
 const pullOf=power=>DRAW*Math.pow(clamp((power-.04)/.96,0,1),1/1.3);
-const swinging=()=>stroke.phase==='auto'||stroke.phase==='push';
+const swinging=()=>stroke.phase==='auto'||stroke.phase==='push'||stroke.phase==='await';
 // In a match the aiming line is agreed on beforehand: both players have it or none.
 const aidsOn=()=>state.solo?show:race.guide;
 // From above a match can only be looked at.
@@ -108,12 +110,17 @@ function clubOf(what=shot.kind||'play'){
  if(what==='masse')what='play'; // struck with the playing cue
  const list=Catalog.cues[what]||Catalog.cues.play;
  if(!away())return bag.item(what in Catalog.cues?what:'play');
+ return foeCue(what)
+}
+function foeCue(what){
+ const list=Catalog.cues[what]||Catalog.cues.play;
  return kind==='net'?list[net?.cues?.[what]]||Object.values(list)[0]:what==='play'?list[Catalog.people[race.foe]?.cue]||list[{e:'p314',d:'p314',c:'z3',b:'cynergy',a:'ignite',cn:'revo'}[race.level]]||list.ngocmy:Object.values(list)[0]
 }
 const force=v=>lesson||isBot()?null:{force:v.force,spin:v.spin};
 const cue=()=>state.balls.find(b=>b.id===state.cueId);
 const isPool=()=>Physics.corner>0&&state.mode!=='snooker';
-const cueNames={play:'Cơ thường',break:'Cơ phá',jump:'Cơ nhảy',masse:'Masse'};
+// What the key beside the cue offers. The break cue is not among them: it comes out for the break by itself.
+const shotNames={play:'Bắn thường',break:'Phá bi',jump:'Nhảy bi',masse:'Masse'};
 // The strokes with a raised cue, and its slope in radians as the solver wants it.
 const tilted=(k=shot.kind)=>k==='jump'||k==='masse',slopeOf=(s=shot,c=cue())=>+PoolStick.steep(c,s).toFixed(4);
 // Where the cue ball may stand for the break: behind the line, or in the D.
@@ -169,13 +176,16 @@ function notice(msg,duration=2450){
  if(msg)toastTimer=setTimeout(()=>$('notice').classList.remove('on'),duration)
 }
 // Start of a rack or lesson: fade in from black behind the cue ball.
+let cuesAt=0;
 function enter(headAt=1){
  leaveHome();
+ // The other cues of this match are painted before anybody reaches for them.
+ clearTimeout(cuesAt);cuesAt=setTimeout(()=>{if(home||!isPool())return;for(const it of [kind==='cpu'||kind==='net'?foeCue('play'):null,bag.item('jump'),bag.item('break')])if(it)CueArt.skin(THREE,it,false)},1500);
  const veil=$('veil');
  veil.classList.add('on');
  layout();aimTo=shot.angle;
  rig.freeze(false);
- rig.go(away()?'view':'aim',{angle:shot.angle,headAt,instant:true});rig.pinch(1);
+ rig.go(away()?'view':'aim',{angle:shot.angle,headAt,instant:true});rig.pinch(1);rig.again(); // the zoom of before is gone, and nobody has turned the picture yet
  if(!away()&&!lesson)askChalk();
  requestAnimationFrame(()=>requestAnimationFrame(()=>veil.classList.remove('on')))
 }
@@ -248,7 +258,6 @@ function refresh(){
  request()
 }
 // Who is seen at the table: the opponent, and in the views from outside also oneself.
-let faced=null;
 // The two of them in a film: the one who shoots bends down at once, the other waits.
 function castFilm(){
  const f=film,r=f.rec,t=f.tape;if(lesson||state.solo&&!t)return[];
@@ -257,46 +266,34 @@ function castFilm(){
  if(f.fresh&&out.every((p,i)=>Table.persons()[i]?.who===p.who))f.fresh--;
  follow(Table.persons()[r.w===me?1:0],true);return out
 }
-/* The view that turns by itself: of all the places along the two long sides, the one that
-   shows this shot best. The player should be across from it and not in front of the balls,
-   the shot not straight towards or away from it, the one who waits not right behind the one
-   who shoots; and the shorter the way there, the better. lazy: how much the way counts. */
-const SIDES=[1,-1].flatMap(s=>[-.62,-.31,0,.31,.62].map(a=>s*(Math.PI/2+a)));
-function watchFrom(p,lazy=.22){
- const at=p?.visible?p.act.plan?p.act.plan.stand:p.place:null,other=Table.persons().find(f=>f!==p&&f.visible),look=p?.act.plan?p.act.plan.angle:null;
- const cost=w=>{
-  const c=Math.cos(w),s=Math.sin(w),ex=500-1250*c,ez=250-1250*s,to=q=>Math.atan2(q[1]-ez,q[0]-ex);let v=.45*Math.abs(c)+lazy*Math.abs(wrap(w-rig.side));
-  if(at){const x=at[0]-500,z=(at[1]-250)*2,far=(c*x+s*z)/(Math.hypot(x,z)||1);v+=1.7*smooth(.25,-.35,far);if(other)v+=.7*(1-smooth(.05,.2,Math.abs(wrap(to(at)-to(other.place)))))}
-  if(look!=null)v+=.5*smooth(.82,1,Math.abs(Math.cos(look-w)));
-  return v
- };
- const best=SIDES.reduce((a,w)=>cost(w)<cost(a)?w:a,SIDES[0]);
- return{best,gain:cost(rig.side)-cost(best)}
-}
-const turnTo=(w,least=.55)=>rig.go('view',{from:w,time:clamp(least+Math.abs(wrap(w-rig.yaw))*.5,least,1.9)});
-// Back to that view from wherever one has walked, turned or zoomed.
+// Back to the picture that follows the player by itself, after turning or zooming.
 function watchAgain(){
- const p=Table.persons()[film&&film.rec.w===me?1:0],mine=!film&&!away();
- turnTo(watchFrom(mine?null:p,.4).best,.5);refresh();request(false)
+ if(!film&&!away())rig.go('view',{from:shot.angle,time:.7});else{rig.again();if(rig.mode!=='view')rig.go('view')}
+ refresh();request(false)
 }
+/* What the camera should know of the person at the table (camera.js, follow3): where the
+   player is and goes, the line of the shot, and what is going on. */
 function follow(p,turn){
- if(turn&&p?.visible&&rig.mode==='view'){
-  const [x,z]=p.act.plan?p.act.plan.stand:p.place;
-  if(p.act.plan&&p.act.plan!==faced){faced=p.act.plan;if(!rig.turned){const {best,gain}=watchFrom(p);if(gain>.16)turnTo(best)}}
-  rig.guest({x,y:p.high,z})
- }else rig.guest(null)
+ if(!turn||!p?.visible||rig.mode!=='view'){rig.guest(null);rig.watch(null);return}
+ const plan=p.act.plan,rolls=film?!!film.report&&film.t-film.at>.55:!!report&&performance.now()-hitAt>420,c=film?film.struck||film.balls.find(b=>b.id===film.rec.q):report?struck||cue():cue(),w=plan?plan.angle+p.act.off:null;
+ const balls=film?film.balls:state.balls,h=w==null?null:[Math.cos(w),Math.sin(w)],on=h&&balls.filter(b=>!b.out&&b.id!==c.id).map(b=>({b,d:(b.x-c.x)*h[0]+(b.y-c.y)*h[1],s:Math.abs((b.y-c.y)*h[0]-(b.x-c.x)*h[1])})).filter(v=>v.d>0&&v.s<3.4*Physics.r).sort((a,b)=>a.d-b.d)[0],long=on?Math.min(on.d,430):200;
+ rig.guest({x:(plan?plan.stand:p.place)[0],y:p.high,z:(plan?plan.stand:p.place)[1]});
+ rig.watch({stage:p.act.doing==='show'&&p.act.fuss>.2?'show':rolls?'roll':p.act.bend>.02||p.act.sight>.35?'aim':'walk',place:p.place,dest:plan?plan.stand:p.act.way?.to||null,head:p.top,elbow:p.elbow,ball:[c.x,c.y],angle:w,aim:h?[c.x+h[0]*long,c.y+h[1]*long]:null})
 }
 // Where a player stands for a shot, and where the last one of one's own was played from.
 const behind=(c,a)=>[c.x-330*Math.cos(a),c.y-330*Math.sin(a)];
-let stoodAt=null;
 function cast(held){
  if(film&&!home)return castFilm();
- const foe=home?pref.foe:lesson?null:kind==='cpu'?race.foe:kind==='net'?net?.who||'khai':null;
- if(!foe)return[];
- const turn=!home&&away(),busyCue=swinging()||held,far=kind==='net'?net?.pose:null,list=[{who:foe,name:kind==='net'&&!home?nameOf(1-me):called(foe),turn,aims:turn&&(busyCue||kind==='net'&&!report&&!!far&&!far.stands||kind!=='net'&&!mind&&!!botAt),swing:busyCue,to:isBot()&&!busyCue?aimTo:null,near:turn&&!report?far?.at||behind(cue(),shot.angle):null,sits:!home,busy:!!report,club:turn?clubOf():null}];
- // Oneself, waiting, in the pictures from outside.
- if(turn&&rig.mode==='view')list.push({who:pref.avatar,name:kind==='local'?nameOf(me):tidy(pref.name,'PoolLab'),turn:false,aims:false,busy:!!report,sits:true,from:stoodAt,club:bag.item('play')});
- follow(Table.persons()[0],turn);
+ const foe=home?pref.foe:lesson?null:kind==='cpu'?race.foe:kind==='net'?net?.who||'khai':null,list=[];
+ if(foe){
+  const turn=!home&&away(),wait=stroke.phase==='await',busyCue=!wait&&(swinging()||held),idle=!turn&&kind==='net'&&!home?net?.idle:null,far=idle||(kind==='net'?net?.pose:null),does=idle?'show':!turn||busyCue||report?'':kind==='net'?far?.does||'':chalkUp>0?'chalk':'';
+  list.push({who:foe,name:kind==='net'&&!home?nameOf(1-me):called(foe),turn,aims:turn&&(wait||busyCue||kind==='net'&&!report&&!!far&&!far.stands||kind!=='net'&&!mind&&!!botAt&&!(chalkUp>0)),swing:busyCue,to:isBot()&&!busyCue?aimTo:null,near:idle?idle.at:turn&&!report?far?.at||behind(cue(),shot.angle):null,sits:!home&&!idle,busy:!!report,club:does==='show'&&far.item||(turn?clubOf():null),what:does==='show'?far.what:null,
+   does,show2:does==='show'?far:null,facing:does==='show'?far.face:null,sight:kind==='net'?0:.45,jump:leap>0&&!busyCue,pace:wait?2.4*pace:pace});
+  if(leap>0)leap--
+ }
+ follow(Table.persons()[0],!!foe&&!home&&away());
+ // Oneself: only the arms and the cue in them, seen through one's own eyes.
+ if(palm)list[1]={who:pref.avatar,name:tidy(pref.name,'PoolLab'),turn:false,aims:false,inside:true,at:palm.at,facing:palm.at[2],does:palm.off?'':'show',show2:palm,club:palm.item,what:palm.what,pace:1};
  return list
 }
 // Classes on <body> decide which controls exist. Touch the DOM on change only.
@@ -309,7 +306,7 @@ function syncUI(){
  const say=saying()&&!busy&&!editing&&rig.mode!=='walk';
  const auto=(busy&&!editing&&(away()||!!report)||!!film)&&!home;
  const back=!!state.offer&&!busy&&!editing,give=giving()&&!editing;
- const key=[auto,rig.turned,back,give,say,state.push,plea.push,plea.id,plea.pocket,state.calls,rig.mode,busy,editing,low,pull,cues,which,again,!!film,film?.rate,film?.i,film?.list.length,looking(),home,waits,pace,jump,raised].join();
+ const key=[auto,rig.turned,!!palm,palm?.off,back,give,say,state.push,plea.push,plea.id,plea.pocket,state.calls,rig.mode,busy,editing,low,pull,cues,which,again,!!film,film?.rate,film?.i,film?.list.length,looking(),home,waits,pace,jump,raised].join();
  if(key===uiKey)return;
  uiKey=key;uiPull=pull;
  $('waitKeys').hidden=!waits;for(const b of $('waitKeys').children)b.classList.toggle('selected',+b.dataset.pace===pace);
@@ -318,7 +315,7 @@ function syncUI(){
  $('callBtn').hidden=!say||!state.calls||plea.push;if(!$('callBtn').hidden){$('callBtn').firstElementChild.innerHTML=callMap(plea.pocket);$('callBtn').lastElementChild.textContent='Bi '+plea.id}
  $('replay').hidden=!again;$('film').hidden=!film;$('filmPrev').hidden=$('filmNext').hidden=!film||film.list.length<2;if(film){$('filmPrev').disabled=film.i<1;$('filmNext').disabled=film.i>=film.list.length-1;$('filmTitle').textContent=film.list.length>1?film.i+1+' / '+film.list.length:'Xem lại'}
  for(const b of document.querySelectorAll('[data-rate]'))b.classList.toggle('selected',+b.dataset.rate===film?.rate);
- $('cueBtn').hidden=!cues;$('cueBtn').lastElementChild.textContent=cueNames[which];
+ $('palm').hidden=!palm||!!palm.off;$('cueBtn').hidden=!cues||stock()==='break';$('cueBtn').lastElementChild.textContent=shotNames[which];$('cueBtn').classList.toggle('active',tilted(which));
  if(busy||editing||rig.mode==='walk')$('cueMenu').hidden=true;
  for(const b of document.querySelectorAll('[data-cue]'))b.classList.toggle('selected',b.dataset.cue===which);
  document.body.className=[home?'home':'',rig.mode,looking()?'look':'',busy?'busy':'',editing?'edit':'',pull?'pulling':'',film?'film':''].filter(Boolean).join(' ');
@@ -338,7 +335,7 @@ function syncPad(){
  if($('degrees').textContent!==deg){$('degrees').textContent=deg;ruler.firstElementChild.style.transform='translateX('+(-shot.angle*2400%10).toFixed(2)+'px)'}
 }
 function resetMotion(){
- show=true;raised=false;pace=1;hush();mind=null;trick='';touches.clear();drag=pinch=null;report=film=last=null;rig.foot(.93);botAt=riseAt=backAt=0;struck=null;previous=0;demo=editing=pendingLesson=false;trail=[];shape=null;chalk.want=false;chalk.t=0;$('cueMenu').hidden=true;
+ show=true;raised=false;pace=1;palm=null;rig.palm(null);chalkUp=0;hush();mind=null;trick='';touches.clear();drag=pinch=null;report=film=last=null;rig.foot(.93);botAt=riseAt=backAt=0;struck=null;previous=0;demo=editing=pendingLesson=false;trail=[];shape=null;chalk.want=false;chalk.t=0;$('cueMenu').hidden=true;
  Object.assign(stroke,{phase:'idle',pull:0,to:0,peak:0,last:0,id:null});Table.drops().length=0;notice('')
 }
 // Somebody the owner of the game has shut again cannot be picked any more.
@@ -560,19 +557,27 @@ function botStart(fresh=true){
   }
   const c=cue(),goal=Rules.legalIds(state).map(idBall).sort((a,b)=>distance(c,a)-distance(c,b))[0];
   shot={angle:goal?towards(c,goal):0,power:.4,sx:0,sy:0,kind:'play'};aimTo=shot.angle;
-  mind={work:CPU.think(state,race.level,race),since:performance.now()};botAt=mind.since+(fresh?1500:900)*CPU.manner(race).wait
+  think();botAt=mind.since+(fresh?1500:900)*CPU.manner(race).wait;
+  // Chalk at the start of a turn and now and then between two shots.
+  chalkUp=fresh||(count+race.rack)%3===1?1.1:0;chalkBy=mind.since+9000
  }
  if(rig.mode!=='top'&&(fresh||rig.mode==='aim')){
   rig.go('view',{angle:shot.angle});
   if(!get('viewHint',false)){put('viewHint',true);setTimeout(()=>away()&&notice('Vuốt để xoay góc nhìn, hai ngón để thu phóng.',3200),1500)}
  }
 }
+// Beside the game if the phone lets it, else a little in every picture.
+function think(){
+ const m=mind={work:null,since:performance.now(),value:null},here=()=>{if(mind===m)m.work=CPU.think(state,race.level,race)};
+ Mind.ask(state,race.level,race,state.mode,tableNow().make,v=>{if(v)m.value=v;else here()})
+}
 // Lets the computer think for so many milliseconds. True once it has decided.
 function ponder(ms){
  if(!mind)return true;
+ if(!mind.work&&!mind.value){if(performance.now()-mind.since<9000)return false;mind.work=CPU.think(state,race.level,race)}
  const end=performance.now()+ms;
  do{
-  const n=mind.work.next();
+  const n=mind.value?{done:true,value:mind.value}:mind.work.next();
   if(!n.done)continue;
   const {place,note,angle,power,sx,sy,el,kind:how}=n.value;mind=null;trick=note||'';
   state.call=state.opening||!isPool()?null:note==='push'?{push:true}:state.calls?n.value.call||null:null;
@@ -621,7 +626,7 @@ function hit(power){
  if(!away()&&!lesson&&kind!=='net')snapshot();
  const c=cue(),now=performance.now(),item=clubOf(),theirs=kind==='net'&&away();
  if(!away())state.call=saying()?plea.push&&state.push?{push:true}:state.calls?{id:plea.id,pocket:plea.pocket}:null:null;
- struck={id:c.id,x:c.x,y:c.y,out:false};trail=[];notice('');if(!away())stoodAt=behind(c,shot.angle);
+ struck={id:c.id,x:c.x,y:c.y,out:false};trail=[];notice('');
  bell({break:'breakShot',jump:'jumpShot',masse:'jumpShot'}[shot.kind]||'shot',Physics.speed(power),Table.ear(c));
  // No rack is perfect: hair-wide gaps make every break run differently. They stay
  // below the .035 between racked balls, so none ever overlap.
@@ -643,6 +648,8 @@ function hit(power){
 }
 function swing(dt){
  const s=stroke;
+ // The other player was quicker than the picture of them: a moment to get down to the ball.
+ if(s.phase==='await'){const p=Table.persons()[0];s.t+=dt;if(!p?.visible||p.set0||s.t>2.4){s.phase='push';s.t=0}else if(s.t>1.9)leap=2;return true}
  if(s.phase==='push'){
   s.t+=dt;const k=s.t/(.17-.08*s.power);
   if(k>=1){hit(s.power);return true}
@@ -732,7 +739,7 @@ function roll(list,o){
  rig.foot(.6);reelTo(0)
 }
 function reelTo(i){
- const f=film;f.i=clamp(i,0,f.list.length-1);const r=f.rec=f.list[f.i];faced=null;
+ const f=film;f.i=clamp(i,0,f.list.length-1);const r=f.rec=f.list[f.i];
  if(f.tape){state.balls=clone(r.balls);state.cueId=r.q;state.turn=r.w}
  rewind();
  // From the long side the player stood on, where the whole table is largest.
@@ -771,7 +778,7 @@ function play(dt){
 }
 function endFilm(quiet=false){
  if(!film)return;
- const {back,after,held}=film;film=null;rig.foot(.93);Table.drops().length=0;dirty=true;faced=null;
+ const {back,after,held}=film;film=null;rig.foot(.93);Table.drops().length=0;dirty=true;
  if(held){
   ({state,shot,kind,race,count,me,last}=held);Physics.configure(state.mode,tableNow().make);layout();
   if(held.home&&!quiet){showHome();after?.();return}
@@ -866,14 +873,17 @@ function loop(t){
  if(!paused){
   // Ahead of time: everything that waits for the clock moves closer.
   if(pace>1){const k=ms*(pace-1);if(botAt)botAt-=k;if(backAt)backAt-=k;if(report){hitAt-=k;if(riseAt)riseAt-=k}}
-  if(mind&&isBot()&&!film&&!home){busy=true;ponder(t-mind.since>2500?14:7)}
+  if(mind&&isBot()&&!film&&!home){busy=true;ponder(t-mind.since>2500?12:5)}
   if(home){busy=true;rig.drift(dt*.045)}
   if(backAt&&!home){busy=true;if(t>=backAt){backAt=0;if(isBot())handBack()}}
-  if(botAt&&!mind&&!home){busy=true;const p=Table.persons()[0];if(t>=botAt&&(!p?.visible||p.set0||t>botAt+9000/pace))strike()}
+  if(chalkUp>0){const p=Table.persons()[0];if(!isBot()||!p?.visible||t>chalkBy)chalkUp=0;else if(p.act.doing==='chalk'&&p.act.fuss>=1&&!mind){busy=true;chalkUp-=dt*pace}}
+  // The cue never moves without the player: should the way have been too long, a leap ends it.
+  if(botAt&&!mind&&!home&&!(chalkUp>0)){busy=true;const p=Table.persons()[0];if(t>=botAt){if(!p?.visible||p.set0){late=0;strike()}else if((late+=dt*pace)>13){leap=2;late=0}}}
   const left=remote||isBot()?wrap(aimTo-shot.angle):aimTo-shot.angle;
   if((canAim()||remote||botAt&&!mind&&isBot()&&!swinging())&&left){shot.angle=Math.abs(left)<2e-6?aimTo:shot.angle+left*rate(dt,remote||isBot()?.1:.028);dirty=busy=true}
-  if(live()&&canAim())showCue(t);
+  if(live()&&(canAim()||palm&&!state.over))showCue(t);
   busy=swing(isBot()?dt*pace:dt)||busy;
+  busy=handle(dt)||busy;
   const ready=Table.prepare(report||rig.moving?1.5:3);
   if(chalking(dt,ready)||!ready)busy=true;
   if(film)busy=play(dt)||busy;
@@ -890,14 +900,14 @@ function loop(t){
  }
  // A ball that falls leaves the row at the top at once, not when all lie still.
  if((report||film)&&downOf()!==down){down=downOf();refresh()}
- const aiming=canAim()&&!editing,bot=away(),held=!!report&&t-hitAt<(bot?650:1150);
+ const aiming=canAim()&&!editing&&!palm,bot=away(),held=!!report&&t-hitAt<(bot?650:1150);
  if(aiming){tipRule();if(tilted())paintTilt()}
  if(dirty){
   shape=aiming&&aidsOn()?Physics.predict(state.balls,state.cueId,shot.angle,Math.max(.12,shot.power),shot.sx,shot.sy,shot.kind,state.solo?Infinity:0,force(clubOf()),slopeOf()):null;
   dirty=false;if(aiming)guess()
  }
  const displayed=film?{...state,cueId:film.rec.q,balls:film.report?Physics.visualBalls(film.balls,film.report):film.balls}:report?{...state,balls:Physics.visualBalls(state.balls,report)}:state;
- const tools=home?0:film?!film.report||film.t-film.at<.55:(aiming||remote||swinging()||held)&&(rig.mode!=='aim'||rig.arrived),white=displayed.balls.find(b=>b.id===(film?film.rec.q:state.cueId));
+ const tools=home||palm?0:film?!film.report||film.t-film.at<.55:(aiming||remote||swinging()||held)&&(rig.mode!=='aim'||rig.arrived),white=displayed.balls.find(b=>b.id===(film?film.rec.q:state.cueId));
  const near=aiming&&rig.mode==='aim'?ahead():null,mark=shape?.targetId!=null&&idBall(shape.targetId);
  const level=aiming&&tilted()&&!raised,held2=!!drag&&drag.type==='aim';
  const easing=Table.render(displayed,{people:cast(held),pace,reach:held2?0:mark&&!mark.out?distance(cue(),mark):near?.far||0,target:shape?.ghost&&idBall(shape.targetId)||null,dt,frameMs:!saving&&(busy||lastTick)?ms:0,prediction:aidsOn()?shape:null,lesson:film?null:lesson,called:film||home?null:state.call&&!state.call.push&&(away()||report||swinging())?state.call.pocket??null:aiming&&saying()&&state.calls&&!plea.push?plea.pocket:null,show,shot:film?film.rec.shot:level||live()&&away()&&!swinging()&&!report&&net.pose?.flat?{...shot,flat:true}:shot,aiming,edit:editing,rolling:!!(film?film.report:report),
@@ -975,6 +985,7 @@ window.cueBack=()=>{
  if(saving){saving.stop=true;return true}
  if(modal){close();return true}
  if(film){endFilm();return true}
+ if(palm){putDown();return true}
  if(home)return false;
  if(lesson){restore();showHome();return true}
  if(editing){finishEdit();return true}
@@ -1108,7 +1119,7 @@ function practise(){
 }
 function rules(m,back){
  const info=Rules.info[m];
- openBox(label(m),' <p>'+info.desc+'</p><ol>'+info.rules.map(t=>'<li>'+t+'</li>').join('')+'</ol><h3>Điều khiển</h3><p>Vuốt ngang để xoay hướng ngắm: vuốt chậm để căn tinh, vuốt nhanh để quay. Vuốt dọc để cúi xuống ngắm dọc thân cơ hoặc đứng lên nhìn thế bi. Thanh dưới cùng dùng để vi chỉnh.</p><p>Cây cơ ở mép phải là tay đánh của bạn. Kéo xuống để rút cơ, đẩy lên để đánh. Kéo xa và đẩy nhanh thì bi mạnh. Có thể nhấp cơ vài lần trước khi đánh. Nếu thích kiểu kéo rồi thả, đổi trong Cài đặt.</p><p>Bấm Đi quanh để bước quanh bàn bằng cần tròn bên trái, vuốt màn hình để nhìn. Bấm Vào cơ để cúi xuống ngắm sẵn từ bi cái tới bi cần đánh; nếu có nhiều bi hợp lệ, trò chơi chọn bi ở hướng bạn đang đứng.</p><p>Đánh xong, hoặc khi đối thủ đánh, bạn nhìn toàn cảnh: vuốt để xoay, hai ngón để thu phóng. Bấm Xem lại để xem lại cú vừa rồi từ mọi phía, nhanh hay chậm.</p><p>Lúc phá bi, bạn được kéo bi cái để đặt sau vạch. Nút Cơ đổi giữa cơ thường, cơ phá, cơ nhảy và masse.</p><p>Cơ nhảy: ngắm đường bi, bấm Dựng cơ rồi kéo thước Độ dốc. Cơ càng dốc thì qua được bi cản càng gần; kéo cơ càng xa thì bi bay càng cao. Bi cái gần băng mới dựng cao được, xa băng thì phải gác cơ lên lết và chỉ dốc vừa phải. Chạm thấp thì bi cái lùi, giữa bi thì đứng hoặc nhích lên, cao thì tiến. Để bi văng khỏi bàn là lỗi.</p><p>Masse: chọn áp phê trái hoặc phải, bấm Dựng cơ, chỉnh độ dốc rồi ra lực gọn. Bi cái cong về phía áp phê, cơ càng dốc cong càng gắt, đánh càng mạnh thì càng đi xa rồi mới cong.</p><p>Áp phê: đặt đầu cơ trong vùng trắng thì bi đi đúng đường ngắm; chạm sang vùng đỏ thì trượt cơ, bi lệch khỏi đường ngắm, yếu và ít xoáy hơn.</p><p>Khi thi đấu chỉ có đường từ bi cái tới bi mục tiêu; vòng tròn là chỗ bi cái chạm bi, màu đỏ báo chạm sai bi. Trong phòng tập có thêm đường ra của bi đích (vàng), của bi cái (xanh) và chỗ bi cái rơi xuống khi nhảy (xanh lá).</p><div class="actions"><button class="primary" id="ok">'+(back?'Quay lại':'Đã hiểu')+'</button></div>');
+ openBox(label(m),' <p>'+info.desc+'</p><ol>'+info.rules.map(t=>'<li>'+t+'</li>').join('')+'</ol><h3>Điều khiển</h3><p>Vuốt ngang để xoay hướng ngắm: vuốt chậm để căn tinh, vuốt nhanh để quay. Vuốt dọc để cúi xuống ngắm dọc thân cơ hoặc đứng lên nhìn thế bi. Thanh dưới cùng dùng để vi chỉnh.</p><p>Cây cơ ở mép phải là tay đánh của bạn. Kéo xuống để rút cơ, đẩy lên để đánh. Kéo xa và đẩy nhanh thì bi mạnh. Có thể nhấp cơ vài lần trước khi đánh. Nếu thích kiểu kéo rồi thả, đổi trong Cài đặt.</p><p>Bấm Đi quanh để bước quanh bàn bằng cần tròn bên trái, vuốt màn hình để nhìn. Bấm Vào cơ để cúi xuống ngắm sẵn từ bi cái tới bi cần đánh; nếu có nhiều bi hợp lệ, trò chơi chọn bi ở hướng bạn đang đứng.</p><p>Đánh xong, hoặc khi đối thủ đánh, góc nhìn tự đi theo người đang đánh: lúc bước tới bi, bôi lơ, cúi ngắm, nhấp cơ rồi ra cơ. Vuốt để tự xoay, hai ngón để thu phóng, bấm Tự xoay để về lại góc đó. Bấm Xem lại để xem lại cú vừa rồi từ mọi phía, nhanh hay chậm.</p><p>Lúc phá bi, bạn được kéo bi cái để đặt sau vạch. Cơ phá tự ra cho cú phá, xong lại về cơ đánh. Bấm Ngắm cơ để cầm cây cơ lên trước mắt: vuốt dọc để xoay, vuốt ngang để đưa cơ qua lại, hai ngón để đưa gần. Người chơi cùng cũng thấy bạn làm vậy. Nút Bắn thường mở ra Nhảy bi và Masse.</p><p>Nhảy bi: ngắm đường bi rồi kéo thước Góc dựng cơ, hoặc bấm + và − từng độ một. Cơ càng dốc thì qua được bi cản càng gần; kéo cơ càng xa thì bi bay càng cao. Bi cái gần băng mới dựng cao được, xa băng thì phải gác cơ lên lết và chỉ dốc vừa phải. Chạm thấp thì bi cái lùi, giữa bi thì đứng hoặc nhích lên, cao thì tiến. Để bi văng khỏi bàn là lỗi.</p><p>Masse: chọn áp phê trái hoặc phải, chỉnh Góc dựng cơ rồi ra lực gọn. Bi cái cong về phía áp phê, cơ càng dốc cong càng gắt, đánh càng mạnh thì càng đi xa rồi mới cong.</p><p>Áp phê: đặt đầu cơ trong vùng trắng thì bi đi đúng đường ngắm; chạm sang vùng đỏ thì trượt cơ, bi lệch khỏi đường ngắm, yếu và ít xoáy hơn.</p><p>Khi thi đấu chỉ có đường từ bi cái tới bi mục tiêu; vòng tròn là chỗ bi cái chạm bi, màu đỏ báo chạm sai bi. Trong phòng tập có thêm đường ra của bi đích (vàng), của bi cái (xanh) và chỗ bi cái rơi xuống khi nhảy (xanh lá).</p><div class="actions"><button class="primary" id="ok">'+(back?'Quay lại':'Đã hiểu')+'</button></div>');
  bind('ok',back||close)
 }
 function academy(){
@@ -1142,8 +1153,8 @@ function feedback(res){
  bind('next',()=>{if(demo)loadLesson(li);else if(!res.success)loadLesson(li,shot);else if(li+1<Academy.lessons.length)teach(li+1);else academy()})
 }
 function mainMenu(){
- const list=live()?[['home0','play','Đánh tiếp','Quay lại bàn'],['m1','online','Trận online','Tỉ số, mã phòng, rời trận'],['m7','shop','Tủ đồ','Cơ, bàn, bi, không gian'],['m4','book','Luật chơi','Cách chơi và điều khiển'],['m6','settings','Cài đặt','Điều khiển, hình, tiếng']]:
-  [['home0','play','Đánh tiếp','Quay lại bàn'],['home1','home','Màn hình chính','Ván đang chơi được giữ lại'],['m1','target','Đổi trận','Thể loại, đối thủ, luật trận'],['m5','reload',lesson?'Thử lại':'Đánh lại','Bắt đầu lại từ đầu'],['m7','shop','Tủ đồ','Cơ, bàn, bi, không gian'],['m8','film','Xem lại','Highlight, cả ván, cả trận'],['m6','settings','Cài đặt','Điều khiển, hình, tiếng'],['m4','book',lesson?'Bài học':'Luật chơi','Cách chơi và điều khiển']];
+ const list=live()?[['home0','play','Đánh tiếp','Quay lại bàn'],['m1','online','Trận online','Tỉ số, mã phòng, rời trận'],['m7','shop','Cửa hàng','Cơ, bàn, bi, không gian'],['m4','book','Luật chơi','Cách chơi và điều khiển'],['m6','settings','Cài đặt','Điều khiển, hình, tiếng']]:
+  [['home0','play','Đánh tiếp','Quay lại bàn'],['home1','home','Màn hình chính','Ván đang chơi được giữ lại'],['m1','target','Đổi trận','Thể loại, đối thủ, luật trận'],['m5','reload',lesson?'Thử lại':'Đánh lại','Bắt đầu lại từ đầu'],['m7','shop','Cửa hàng','Cơ, bàn, bi, không gian'],['m8','film','Xem lại','Highlight, cả ván, cả trận'],['m6','settings','Cài đặt','Điều khiển, hình, tiếng'],['m4','book',lesson?'Bài học':'Luật chơi','Cách chơi và điều khiển']];
  openBox('PoolLab '+bag.coins(),'<div class="choices">'+list
   .map(([id,i,a,b])=>'<button class="choice" id="'+id+'"><span class="num">'+ico(i)+'</span><span><b>'+a+'</b><small>'+b+'</small></span></button>').join('')+'</div>');
  bind('home0',close);bind('m1',()=>live()?roomInfo():matches(state.solo));bind('m4',()=>lesson?teach(li):rules(state.mode));bind('m6',()=>settings());bind('m7',()=>bag.shop());if(!live())bind('m8',()=>reels());
@@ -1213,7 +1224,7 @@ function paintHome(){
  $('hero').innerHTML=(wait?.state?big('hKept','play','Chơi tiếp',about(wait.state,wait.kind,wait.race,null,0),true):'')+
   (go?big('hResume',state.solo?'repeat':'play',state.solo?'Tập tiếp':'Chơi tiếp',about(state,kind,race,drill,count),!wait?.state):'')+
   big('hQuick','fast','Đấu nhanh',terms(),!go&&!wait?.state);
- $('cards').innerHTML=[['cpu','target','Đấu với máy',Object.keys(Catalog.people).length+' cơ thủ, 9 hạng'],['local','two','Hai người','Chung một máy'],['net','online','Online','Mời bằng mã phòng'],['train','repeat','Luyện tập','Xếp bi, tập lặp lại'],['school','school','Học bi-a',done+' / '+Academy.lessons.length+' bài'],['shop','shop','Tủ đồ','Cơ, bàn, bi']]
+ $('cards').innerHTML=[['cpu','target','Đấu với máy',Object.keys(Catalog.people).length+' cơ thủ, 9 hạng'],['local','two','Hai người','Chung một máy'],['net','online','Online','Mời bằng mã phòng'],['train','repeat','Luyện tập','Xếp bi, tập lặp lại'],['school','school','Học bi-a',done+' / '+Academy.lessons.length+' bài'],['shop','shop','Cửa hàng','Cơ, bàn, bi']]
   .map(([k,i,a,b])=>'<button data-card="'+k+'">'+ico(i)+'<b>'+a+'</b><small>'+b+'</small></button>').join('');
  $('wear').innerHTML=[['arena','Không gian'],['table','Bàn'],['balls','Bộ bi'],['play','Cơ']].map(([k,n])=>'<button data-wear="'+k+'"><small>'+n+'</small><b>'+bag.item(k).name+'</b></button>').join('');
  if(go)bind('hResume',resume);
@@ -1234,7 +1245,7 @@ function restore(){
  if(last.kind==='net'&&!room){const wait=get('kept',null);if(wait?.state&&wait.kind!=='net'){put('kept',null);put('match',wait);restore()}else loadMatch(last.state.mode,'cpu');return}
  close();resetMotion();({state,shot,kind,count}=last);history=last.history||[];race=newRace(last.race);race.level=CPU.rankOf(race.level);if(!(race.foe in Catalog.people))race.foe=pref.foe;me=last.me||0;lesson=null;li=-1;drill=last.drill?.state?last.drill:null;
  if(room){connect(room.code,room.host,room);net.queue=[]}
- setTable();if(state.over&&!room){if(last.race&&!state.solo)nextRack();else loadMatch(state.mode,kind);return}
+ setTable();if(shot?.kind==='break'&&!away())shot.kind=stock();if(state.over&&!room){if(last.race&&!state.solo)nextRack();else loadMatch(state.mode,kind);return}
  botStart();enter();refresh();startClock();
  if(room&&state.over)endScreen({message:'',seen:true})
 }
@@ -1317,7 +1328,7 @@ function drain(){
    const [a,p,sx,sy,k,club,up,el]=d.blow,num=(v,lo,hi)=>limit(+v||0,lo,hi);
    net.blow=[+a||0,num(p,0,1.2),num(sx,-1,1),num(sy,-1,1),strokeOf(k),{force:num(club?.force,.8,1.2),spin:num(club?.spin,.8,1.3)},num(up,0,.2),num(el,0,1.3)];
    shot={angle:+d.shot.angle||0,power:num(d.shot.power,0,1),sx:num(d.shot.sx,-2,2),sy:num(d.shot.sy,-2,2),kind:net.blow[4],el:num(d.shot.el,0,80)||undefined};aimTo=shot.angle;
-   Object.assign(stroke,{phase:'push',t:0,from:Math.max(stroke.pull,pullOf(shot.power)*.75),power:shot.power,id:null});
+   const foe=Table.persons()[0];Object.assign(stroke,{phase:foe?.visible&&!foe.set0?'await':'push',t:0,from:Math.max(stroke.pull,pullOf(shot.power)*.75),power:shot.power,id:null});
    audio.unlock();refresh()
   }else if(type==='pass'&&away()){handOver('Hết giờ. Đến lượt bạn.')}
   else if(type==='back'&&away()){handBack()}
@@ -1329,15 +1340,19 @@ function drain(){
 function showCue(t){
  const now=[+shot.angle.toFixed(5),shot.sx,shot.sy,shot.kind,Math.round(Math.max(0,stroke.pull)),+cue().x.toFixed(2),+cue().y.toFixed(2),shot.el||0,tilted()&&!raised?1:0,
   // How the player is seen: bent over the cue, standing behind the ball, or walking about.
-  ...stroke.phase==='hold'&&stroke.pull>3||rig.mode==='aim'&&rig.headTo<=.5&&!chalk.t?[0]:rig.mode==='walk'?[2,...rig.spot]:[1]],sig=now.join();
- if(t-net.sent<(sig===net.shown?1500:110))return;
+  ...palm&&!palm.off?[3,null,null,+(palm.roll%62.8318).toFixed(2),Math.round(palm.slide),+palm.near.toFixed(2),palm.what,palm.i===3?1:0,Math.round(palm.at[0]),Math.round(palm.at[1]),+palm.at[2].toFixed(3)]:chalk.t?[4]:stroke.phase==='hold'&&stroke.pull>3||rig.mode==='aim'&&rig.headTo<=.5&&!chalk.t?[0]:rig.mode==='walk'?[2,...rig.spot]:[1]],sig=now.join();
+ if(t-net.sent<(sig===net.shown?1500:palm?85:110))return;
  net.sent=t;net.shown=sig;net.link.flash('aim',now)
 }
 const strokeOf=k=>k==='masse'?k:known(Catalog.cues,k)||'play';
-function followCue([a,sx,sy,k,pull,x,y,el,flat,stands,wx,wz]){
+function followCue([a,sx,sy,k,pull,x,y,el,flat,stands,wx,wz,roll,slide,near,what,mine,px,pz,face]){
+ // What the other one does with the cue between the shots.
+ const num=(v,lo,hi)=>limit(+v||0,lo,hi),does=stands===3?{does:'show',roll:num(roll,-63,63),slide:num(slide,40,540),near:num(near,0,1),face:num(face,-7,7),what:strokeOf(what),item:mine?bag.item('play'):foeCue(strokeOf(what))}:stands===4?{does:'chalk'}:{};
+ if(does.does==='show')wx=num(px,-560,1560),wz=num(pz,-520,1020);
+ if(!away()&&net)net.idle=does.does==='show'?{...does,at:[wx,wz]}:null;
  if(!away()||report||swinging()||film||net.queue.length||![a,sx,sy,pull,x,y].every(Number.isFinite))return;
  aimTo=a;Object.assign(shot,{sx,sy,kind:strokeOf(k),el:+el||undefined});
- net.pose={flat:!!flat,stands:+stands||0,at:Number.isFinite(wx)&&Number.isFinite(wz)?[clamp(wx,-560,1560),clamp(wz,-520,1020)]:null};
+ net.pose={...does,flat:!!flat,stands:+stands||0,at:Number.isFinite(wx)&&Number.isFinite(wz)?[clamp(wx,-560,1560),clamp(wz,-520,1020)]:null};
  if(placing())Object.assign(cue(),{x,y});
  stroke.phase='hold';stroke.id=null;stroke.to=clamp(pull,0,DRAW);request()
 }
@@ -1448,6 +1463,39 @@ function onto(){
 }
 bind('approach',approach);
 bind('autoBtn',()=>{watchAgain();notice('Góc nhìn tự xoay theo cú đánh.',1500)});
+/* One's own cue held up before the eyes, in the middle of the match. It lies in both hands:
+   up and down rolls it, sideways passes it along, two fingers bring it closer. The person
+   at the other phone sees all of it (showCue). */
+const cuesHere=()=>[['Cơ đánh',()=>bag.item('play'),'play'],...isPool()?[['Cơ phá',()=>bag.item('break'),'break'],['Cơ nhảy',()=>bag.item('jump'),'jump']]:[],...kind==='cpu'||kind==='net'?[['Cơ đối thủ',()=>foeCue('play'),'play']]:[]];
+function holdUp(i=0){
+ const all=cuesHere(),[,get,what]=all[i]||all[0],item=get(),face=item.face||0;
+ if(!palm){
+  if(home||film||editing||stroke.phase==='hold'||swinging()&&!away())return;
+  // Where one stands: behind one's own shot, else across the table from the one who plays.
+  const foe=away()?Table.persons()[0]?.place||[500,-262]:null,[x,z]=foe?[[500,-300],[500,800],[-300,250],[1300,250]].sort((a,b)=>Math.hypot(b[0]-foe[0],b[1]-foe[1])-Math.hypot(a[0]-foe[0],a[1]-foe[1]))[0]:behind(cue(),shot.angle),out=k=>{const l=x+k,m=1000+k-x,n=z+k,q=500+k-z,d=Math.min(l,m,n,q);return d<=0?[x,z]:d===l?[-k,z]:d===m?[1000+k,z]:d===n?[x,-k]:[x,500+k]},p=out(150);
+  palm={at:[...p,foe?Math.atan2(250-p[1],500-p[0]):shot.angle],roll:0,slide:250,near:0,t:0};$('cueMenu').hidden=true;chalk.want=false;chalk.t=0;
+  rig.go('hold',{time:.75});notice('Vuốt dọc để xoay cơ, vuốt ngang để đưa cơ qua lại, hai ngón để đưa gần mắt.',3600)
+ }
+ Object.assign(palm,{i,item,what,roll:face+.4,slide:palm.slide,touched:0});
+ $('palmTabs').innerHTML=all.map(([n],k)=>'<button'+(k===i?' class="selected"':'')+'>'+n+'</button>').join('');[...$('palmTabs').children].forEach((b,k)=>{b.onclick=()=>holdUp(k)});
+ $('palmName').innerHTML='<b>'+item.name+'</b><small>'+item.type+'</small>';refresh();request()
+}
+function putDown(){
+ if(!palm||palm.off)return;palm.off=1;notice('');
+ if(rig.mode==='hold'){if(canAim())rig.go('aim',{angle:shot.angle,headAt:1});else rig.go('view')}
+ setTimeout(()=>{if(palm?.off)palm=null;refresh();request()},420);refresh();request()
+}
+// Every picture: the eyes follow the cue; left alone it turns slowly by itself.
+function handle(dt){
+ if(!palm)return false;
+ if(rig.mode!=='hold'&&!palm.off){palm=null;rig.palm(null);refresh();return true}
+ palm.t+=dt;if(!palm.off&&performance.now()-palm.touched>2200)palm.roll+=dt*.42;
+ const f=Table.persons()[1],e=f?.visible&&f.who===pref.avatar&&f.eye;
+ if(e){const n=f.act.near;rig.palm({x:e[0],y:e[1],z:e[2],yaw:palm.at[2],pitch:mix(.46,.375,n),f:mix(46,40,n)})}
+ return true
+}
+bind('cueView',()=>holdUp());
+bind('palmDone',putDown);
 bind('walkBtn',()=>{if(rig.mode==='walk'){if(canAim())approach();else rig.go('view');request();return}rig.go('walk',{angle:shot.angle});request()});
 bind('topBtn',()=>{
  if(rig.mode!=='top')rig.go('top');
@@ -1467,7 +1515,7 @@ function paintTilt(){
  tiltAt=key;const el=$('tilt');
  el.style.setProperty('--at',(scale(deg)*100).toFixed(1)+'%');el.style.setProperty('--top',(scale(a.most)*100).toFixed(1)+'%');
  el.setAttribute('aria-valuenow',deg);el.setAttribute('aria-valuemax',a.most);el.setAttribute('aria-valuemin',a.least);
- el.querySelector('b').textContent=deg+'°';el.querySelector('small').textContent=a.rest?'Dùng lết':'Độ dốc'
+ el.querySelector('b').textContent=deg+'°';el.querySelector('small').textContent=a.rest?'Dùng lết':'Góc dựng cơ';for(const u of el.querySelectorAll('u'))u.classList.toggle('off',+u.dataset.step>0?deg>=a.most:deg<=a.least)
 }
 {const el=$('tilt');let id=null;
  const put=(y)=>{
@@ -1476,10 +1524,20 @@ function paintTilt(){
   if(want>a.most+3&&performance.now()-tiltTold>5000){tiltTold=performance.now();notice(a.rest?'Bi cái xa băng: phải dùng lết nên cơ chỉ dốc tới '+a.most+'°.':a.most<PoolStick.kinds[shot.kind].most-1?'Bi cái cách băng quá một tầm tay: chỉ dốc tới '+a.most+'°. Gần băng hơn mới dựng cao được.':'Đã dựng cơ hết mức.',2800)}
   dirty=true;paintTilt();request()
  };
- el.onpointerdown=e=>{if(!canAim()||!tilted()||stroke.id!==null)return;id=e.pointerId;el.setPointerCapture(id);if(!raised){raised=true;rig.nod(0)}put(e.clientY)};
+ // One degree per tap on + or -, and on while it is held.
+ let held=0;const nudge=d=>{const a=PoolStick.range(cue(),shot.angle,shot.kind);shot.el=limit(Math.round(PoolStick.steep(cue(),shot)*180/Math.PI)+d,a.least,a.most);dirty=true;paintTilt();request()};
+ const letGo=()=>{clearTimeout(held);held=0};
+ el.onpointerdown=e=>{
+  if(!canAim()||!tilted()||stroke.id!==null)return;
+  if(!raised){raised=true;rig.nod(0)}
+  id=e.pointerId;el.setPointerCapture(id);
+  const step=+e.target.closest('u')?.dataset.step;
+  if(step){id=null;letGo();const again=t=>{nudge(step);held=setTimeout(()=>canAim()&&tilted()&&again(70),t)};again(420);return}
+  put(e.clientY)
+ };
  el.onpointermove=e=>{if(e.pointerId===id)put(e.clientY)};
- el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{if(e.pointerId===id){id=null;save()}};
- el.onkeydown=e=>{const d={ArrowUp:1,ArrowDown:-1}[e.key];if(!d||!canAim())return;e.preventDefault();const a=PoolStick.range(cue(),shot.angle,shot.kind);shot.el=limit(Math.round(PoolStick.steep(cue(),shot)*180/Math.PI)+d,a.least,a.most);dirty=true;paintTilt();request()}
+ el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{if(held){letGo();save()}if(e.pointerId===id){id=null;save()}};
+ el.onkeydown=e=>{const d={ArrowUp:1,ArrowDown:-1}[e.key];if(!d||!canAim())return;e.preventDefault();nudge(d)}
 }
 bind('callBtn',()=>{if(canAim())callPick()});
 bind('grantBtn',askGrant);
@@ -1493,7 +1551,7 @@ bind('menu',mainMenu);
 bind('sound',()=>{pref.sound=!pref.sound;audio.unlock();savePrefs();refresh();if(pref.sound)bell('ball',810)});
 bind('spin',()=>{if(canAim()&&!looking())openSpinPanel({shot,low:tipLow(),ball:tipWay.ball,openBox,close,request,spinDot,spinName})});
 bind('cueBtn',()=>{
- for(const b of document.querySelectorAll('[data-cue]'))b.lastElementChild.textContent=bag.item(b.dataset.cue).name;
+ for(const b of document.querySelectorAll('[data-cue]'))b.querySelector('em').textContent=clubOf(b.dataset.cue).name;
  $('cueMenu').hidden=!$('cueMenu').hidden
 });
 bind('chalkBtn',()=>{$('cueMenu').hidden=true;if(!canAim()||rig.mode!=='aim'||chalk.t)return;raised=false;rig.nod(1);chalk.want=true;sinceChalk=0;request(false)});
@@ -1503,8 +1561,8 @@ for(const b of document.querySelectorAll('[data-cue]'))b.onclick=()=>{
  raised=false;
  if(tilted()){
   if(rig.mode!=='aim')rig.go('aim',{angle:shot.angle,headAt:0});rig.nod(0);shot.el=undefined;
-  notice(shot.kind==='jump'?'Ngắm đường bi trước, rồi bấm Dựng cơ để đánh.':Math.abs(shot.sx)<.2?'Bấm Áp phê chọn trái hoặc phải: bi cái cong về phía đó. Cơ càng dốc bi càng cong gắt.':'Bi cái cong về phía áp phê. Cơ càng dốc bi càng cong gắt.',4200)
- }else shot.el=undefined;
+  notice(shot.kind==='jump'?'Ngắm đường bi, kéo thước Góc dựng cơ rồi đánh. Cơ càng dốc bi nhảy càng gần.':Math.abs(shot.sx)<.2?'Bấm Áp phê chọn trái hoặc phải: bi cái cong về phía đó. Kéo thước Góc dựng cơ: càng dốc càng cong gắt.':'Bi cái cong về phía áp phê. Kéo thước Góc dựng cơ: càng dốc càng cong gắt.',4600)
+ }else{shot.el=undefined;notice('')}
  refresh();save()
 };
 bind('action',()=>{if(editing)finishEdit();else if(pendingLesson)loadLesson(li,demo?null:shot);else restart()});
@@ -1519,9 +1577,10 @@ table.onpointerdown=e=>{
  if(touches.size===2){
   if(drag?.ball)dropBall(false);
   if(report)rise();
-  const [a,b]=touches.values();drag=null;pinch={span:Math.max(20,distance(a,b)),zoom:rig.zoom};return
+  const [a,b]=touches.values();drag=null;pinch={span:Math.max(20,distance(a,b)),zoom:rig.zoom,near:palm?.near};return
  }
  drag={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:e.timeStamp,t0:e.timeStamp,head:rig.headTo,axis:'',speed:0};
+ if(rig.mode==='hold'){drag.type='hold';return}
  if(rig.mode==='walk'){drag.type='look';return}
  if(rig.mode==='view'){drag.type='orbit';return}
  if(report&&rig.mode==='aim'){drag.type='rise';return}
@@ -1551,10 +1610,11 @@ function dropBall(keep){
 table.onpointermove=e=>{
  if(!touches.has(e.pointerId))return;
  touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(pinch){if(touches.size===2){const [a,b]=touches.values();rig.pinch(pinch.zoom*distance(a,b)/pinch.span);request(false)}return}
+ if(pinch){if(touches.size===2){const [a,b]=touches.values(),k=distance(a,b)/pinch.span;if(palm){palm.near=clamp((pinch.near||0)+(k-1)*1.1,0,1);palm.touched=performance.now()}else rig.pinch(pinch.zoom*k);request(false)}return}
  if(!drag)return;
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y,span=Math.max(1,e.timeStamp-drag.t);
  drag.x=e.clientX;drag.y=e.clientY;drag.t=e.timeStamp;
+ if(drag.type==='hold'){if(palm){palm.roll+=dy*.014;palm.slide=clamp(palm.slide-dx*mix(.42,.27,palm.near),40,540);palm.touched=performance.now()}request(false);return}
  if(drag.type==='look'){rig.look(dx*.0042,dy*.0036);request(false);return}
  if(drag.type==='rise'){if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<6)return;if(rig.mode==='aim')rise();drag.type='orbit'}
  if(drag.type==='orbit'){rig.orbit(dx*.0058,dy*.0046);request(false);return}

@@ -15,8 +15,7 @@
     document.head.append(s);
   });
   globalThis.People = {give(name, data) { files[name] = data; for (const f of waiting[name] || []) f(data); delete waiting[name]; }, load};
-  const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
-  const picture = data => new Promise((done, fail) => { const i = new Image(); i.onload = () => done(i); i.onerror = fail; i.src = 'data:image/webp;base64,' + data; });
+  const {bytes, picture} = Load;
 
   const vertex = `
     attribute vec4 tint, bi, bw; attribute vec4 dir; attribute vec3 lid;
@@ -42,23 +41,24 @@
       gl_Position = projectionMatrix*viewMatrix*vec4(p,1.);
     }`;
   const fragment = `
-    uniform sampler2D art, mug, lock, probe; uniform vec3 skin, shoe0, shoe1, neckband, cloth, iris; uniform vec4 lamp; uniform vec2 lampY; uniform float range, power, sky, veil, inked, glance;
+    precision highp sampler3D; uniform sampler3D dust; uniform sampler2D art, mug, lock, probe; uniform vec3 skin, shoe0, shoe1, neckband, cloth, iris; uniform vec4 lamp; uniform vec2 lampY; uniform float range, power, sky, veil, inked, glance;
     varying vec3 rest, restN, n, p, col; varying vec2 at; varying float code, open;
     vec3 film(vec3 c){ c = mix(vec3(dot(c,vec3(.25,.6,.15))),c,.92); return clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.); }
     vec3 around(vec3 d, float blur){ vec2 q = vec2(atan(d.z,d.x)*.15915494+.5, acos(clamp(d.y,-1.,1.))*.31830989); vec3 m = textureLod(probe,q,blur).rgb*range; return m*m; }
-    float hash(vec3 q){ q = fract(q*.3183099+vec3(.1,.2,.3)); q *= 17.; return fract(q.x*q.y*q.z*(q.x+q.y+q.z)); }
-    float grain(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f);
-      return mix(mix(mix(hash(i),hash(i+vec3(1.,0.,0.)),f.x),mix(hash(i+vec3(0.,1.,0.)),hash(i+vec3(1.,1.,0.)),f.x),f.y),mix(mix(hash(i+vec3(0.,0.,1.)),hash(i+vec3(1.,0.,1.)),f.x),mix(hash(i+vec3(0.,1.,1.)),hash(i+vec3(1.,1.,1.)),f.x),f.y),f.z); }
+    // Smooth noise out of a small block of random numbers: one look instead of eight sums.
+    float grain(vec3 x){ vec3 i = floor(x), f = fract(x); return textureLod(dust,(i+f*f*(3.-2.*f)+.5)*.03125,0.).r; }
     void main(){
       // Somebody right in front of the eyes thins out instead of blocking the view.
       if (veil > 0. && fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) < veil) discard;
       vec3 N = normalize(n), V = normalize(cameraPosition-p);
-      int c = int(floor(code+.5));
+      int c = int(floor(code+.5)); vec3 hue = col; float hem = 1.; bool mitt = c == 13;
+      // The left hand in its glove: col.r says how far a point is from where the glove ends.
+      if (mitt) { hem = 1.-.45*smoothstep(.09,.0,abs(col.r-.5)); c = col.r > .5 ? 1 : 0; hue = c == 1 ? vec3(1.) : vec3(.021,.022,.027); }
       if (dot(N,V) < 0. && !gl_FrontFacing && c < 10) N = -N;
       float cover = 1., lock1 = 1.;
-      vec3 a = col; float gloss = .02, tight = 12., flesh = 0., soft = .10, sheen = .0;
+      vec3 a = hue; float gloss = .02, tight = 12., flesh = 0., soft = .10, sheen = .0;
       if (c == 1) {
-        a = skin*col; flesh = 1.;
+        a = skin*hue*hem; flesh = 1.;
         // Sleeves of ink, for those who wear them.
         if (inked > 0. && abs(rest.x) > 84.) {
           vec3 w = rest*.14; w += 1.1*sin(w.yzx*1.7)+.5*sin(w.zxy*3.1);
@@ -66,6 +66,7 @@
           a = mix(a,vec3(.014,.019,.026),inked*(1.-smoothstep(236.,246.,abs(rest.x)))*clamp(1.-smoothstep(.05,.16,abs(s))+.75*smoothstep(.25,.65,t),0.,1.)*.86);
         }
       }
+      else if (mitt) { sheen = .55; soft = .24; gloss = .05; tight = 16.; }
       else if (c == 2) { a = texture2D(mug,at).rgb; flesh = 1.; }
       #ifdef STRANDS
       else if (c >= 10) {
@@ -183,8 +184,37 @@
     return tilt ? mul(spin(f, tilt), frame(cross(u, f), u, f)) : frame(cross(u, f), u, f);
   }
 
+  /* Nobody is built like the next one. build changes a body before it is put on its bones:
+     legs: how much longer (the trunk is that much shorter), sh: wider shoulders on each side,
+     both in units of 2.54 mm; chest, waist, hips, arm, thigh: how thick. The head stays. */
+  function shaped(body, build = {}) {
+    const {legs = 0, sh = 0, chest = 1, waist = 1, hips = 1, arm = 1, thigh = 1} = build, J = Object.fromEntries(Object.entries(body.joints).map(([n, v]) => [n, v.slice()]));
+    const up = y => y < 352 ? y < 32 ? 0 : legs * (y - 32) / 320 : legs * (1 - smooth(352, 520, y)), girth = y => y < 400 ? mix(hips, waist, smooth(362, 418, y)) : y < 480 ? mix(waist, chest, smooth(430, 492, y)) : mix(chest, 1, smooth(520, 562, y));
+    const old = body.joints, of = n => /^(del|arm|elb|fore|hand|clav)/.test(n) ? 1 : /^(thigh|kne|shin|foot|hip[LR])/.test(n) ? 2 : 0, kind = body.bones.map(of);
+    for (const n in J) { const s = n.endsWith('L') ? 1 : -1; if (/^(arm|fore|hand)/.test(n)) J[n][0] += s * sh; else if (!/^(clav|head|neck)/.test(n)) J[n][1] += up(J[n][1]); if (/^(thigh|shin|foot|toe)/.test(n)) J[n][0] += s * 33 * (hips - 1) * .5; }
+    const lines = ['L', 'R'].map(s => ({arm: ['arm', 'fore', 'hand'].map(n => old[n + s]), leg: ['thigh', 'shin', 'foot'].map(n => old[n + s])}));
+    // The nearest point on the bones of a limb, and how far down it lies.
+    const near = (l, p) => { let best = 1e9, out = null; for (let i = 0; i < 2; i++) { const a = l[i], d = sub(l[i + 1], a), t = clamp(dot(sub(p, a), d) / dot(d, d), i ? 0 : -.4, 1), c = add(a, d, t), e = len(sub(p, c)); if (e < best) { best = e; out = [c, (i + t) / 2]; } } return out; };
+    const warp = (p, n, bi, bw) => {
+      for (let i = 0; i < p.length / 3; i++) {
+        let v = [p[i * 3] / 40, p[i * 3 + 1] / 40, p[i * 3 + 2] / 40], a = 0, g = 0; for (let j = 0; j < 4; j++) { const w = bw[i * 4 + j] / 255; if (kind[bi[i * 4 + j]] === 1) a += w; else if (kind[bi[i * 4 + j]] === 2) g += w; }
+        const s = v[0] < 0 ? -1 : 1, l = lines[s > 0 ? 0 : 1], y = v[1];
+        if (a > .02 && arm !== 1) { const [c, t] = near(l.arm, v), f = 1 + (arm - 1) * a * smooth(-.15, .12, t) * (1 - smooth(.86, .98, t)); v = add(c, sub(v, c), f); }
+        if (g > .02 && thigh !== 1) { const [c, t] = near(l.leg, v), f = 1 + (thigh - 1) * g * (1 - smooth(.62, .97, t)); v = [c[0] + (v[0] - c[0]) * f, v[1], c[2] + (v[2] - c[2]) * f]; }
+        const f = mix(girth(y), 1, a), still = 1 - g * smooth(352, 300, y); v[0] *= 1 + (f - 1) * still; v[2] = -4 + (v[2] + 4) * (1 + (f - 1) * still); if (g) v[0] += s * 33 * (hips - 1) * .5 * g * smooth(352, 300, y);
+        v[0] += s * sh * Math.max(a, smooth(26, 74, Math.abs(v[0])) * smooth(440, 520, y) * (1 - g)); v[1] += up(y) * (1 - a);
+        for (let j = 0; j < 3; j++) p[i * 3 + j] = v[j] * 40;
+      }
+    };
+    return {...body, joints: J, warp: legs || sh || [chest, waist, hips, arm, thigh].some(q => q !== 1) ? warp : null};
+  }
+  // How somebody likes to stand. turn: how far the chest is turned from the shot, el: how
+  // high the back stays, up: the eyes above the cue, front and rear: where the feet go,
+  // ahead and to the right of the hips, toe: how far the rear foot is turned out.
+  const FORM = {turn: .5, el: .09, up: 58, front: [62, -26], rear: [-52, 6], toe: .72};
+
   // ---- the skeleton of one body, solved from where eyes, hands and feet should be
-  function createBones(data, size) {
+  function createBones(data, size, form) {
     const J = data.joints, k = size, B = Object.fromEntries(data.bones.map((n, i) => [n, i])), rows = new Float32Array(81 * 4), at = {}, R = {};
     const span = (a, b) => len(sub(J[a], J[b])) * k, off = (a, b) => sub(J[b], J[a]).map(v => v * k);
     const EYES = [0, 632.6, 30], L1 = span('armL', 'foreL'), L2 = span('foreL', 'handL'), T1 = span('thighL', 'shinL'), T2 = span('shinL', 'footL');
@@ -248,7 +278,7 @@
     }
     const mul3 = turnBy;
     const hip = (t, q) => add(t.pHips, turnBy(t.hips, sub(J['thigh' + q], J.hips).map(v => v * k)));
-    return {rows, solve, trunkOf, joint, hip, reach, at, R, k, L1, L2, T1, T2, leg: T1 + T2, tall: 632.6 * k};
+    return {form: {...FORM, ...form}, rows, solve, trunkOf, joint, hip, reach, at, R, k, L1, L2, T1, T2, leg: T1 + T2, tall: 632.6 * k};
   }
 
   // ---- where and how to stand for a shot
@@ -271,7 +301,7 @@
   const deep = (x, y, z, r) => { const o = outside(x, z, OUT); return o >= r || y >= TOP + r ? 0 : y < -110 && o > -20 ? 0 : Math.min(r - o, TOP + r - y); };
   function* seek(body, line) {
     // line: angle, ball, tip, dir (tip to butt), long (length of the cue), back (bridge behind the ball), high (cue above the bridge)
-    const {angle, ball, dir, tip} = line, k = body.k, h = level(angle), right = [-h[2], 0, h[0]], flat = Math.hypot(dir[0], dir[2]), rise = dir[1] / flat, steep = smooth(.2, .6, rise);
+    const {angle, ball, dir, tip} = line, F = body.form, k = body.k, h = level(angle), right = [-h[2], 0, h[0]], flat = Math.hypot(dir[0], dir[2]), rise = dir[1] / flat, steep = smooth(.2, .6, rise);
     const above = d => tip[1] + rise * (d - Math.hypot(ball[0] - tip[0], ball[2] - tip[2])); // height of the cue d behind the ball
     const place = (d, side, up) => [ball[0] - h[0] * d + right[0] * side, above(d) + up, ball[2] - h[2] * d + right[2] * side];
     const girth = Math.max(0, (body.belly || 52) - 52) * k, ground = FLOOR + 32 * k, hold = Math.min(line.long - 62, line.back + 330 * k), arms = body.L1 + body.L2;
@@ -283,7 +313,7 @@
     const consider = (rest, d, el, turn, up = 0, side = 0, seat = null, choke = 0) => {
       const q = seat ? seat.q : attitude(rest, d, el, turn, up, side), t = body.trunkOf(q), p = t.pHips, L = body.joint(t, 'L'), Rj = body.joint(t, 'R'), g = rest ? line.long - 20 - choke : hold, grip = add(tip, dir, g), o = outside(p[0], p[2], OUT), c = t.pChest;
       let cost = seat ? .9 * (el - .30) ** 2 + .35 * ((up - 100) / 32) ** 2 : rest ? 1.1 * (turn - .6) ** 2 + 1.2 * (el - mix(.6, .95, steep)) ** 2 + 4.4 + Math.abs(side) * .004 + .3 * ((up - 150) / 50) ** 2 :
-        (turn < .5 ? 2.2 : .62) * (turn - .5) ** 2 + 2.6 * (el - mix(.09, .95, steep)) ** 2 + .35 * ((up - 58) / 26) ** 2;
+        (turn < F.turn ? 2.2 : .62) * (turn - F.turn) ** 2 + 2.6 * (el - mix(F.el, .95, steep)) ** 2 + .35 * ((up - F.up) / 26) ** 2;
       // Legs nearly straight: that settles how high the hips are.
       const drop = p[1] - 8 * k - ground, s = drop / body.leg, jl = body.hip(t, 'L'), jr = body.hip(t, 'R'), ol = outside(jl[0], jl[2], OUT), or = outside(jr[0], jr[2], OUT), least = Math.min(ol, or), most = Math.max(ol, or);
       const kind = rest ? 3 : seat ? 2 : least >= 22 * k + girth ? 0 : 1, tall = kind ? 1.05 : .985;
@@ -304,7 +334,7 @@
       const fr = len(sub(add(grip, UP, 32 * k), Rj)) / arms; cost += fr > .96 ? (fr - .96) * 45 : fr < .34 ? (.34 - fr) * 8 : 0;
       if (!best[kind] || cost < best[kind].cost) best[kind] = {cost, q, t, rest, g, hips: p, choke, d, el, turn, up, side, kind, seat};
     };
-    let n = 0; const ups = [50, 64, 82], only = line.hold === 'rest';
+    let n = 0; const ups = [50, 64, F.up > 72 ? F.up : 82], only = line.hold === 'rest';
     if (!only) for (const v of [130, 160, 190, 225, 265]) for (const el of [-.1, .06, .2, .36, .56, .85]) for (let turn = -.3; turn <= 1.75; turn += .25) for (const up of ups) { consider(false, line.back + v * k, el, turn, up); if (!(++n % 24)) yield; }
     if (!only && (!best[0] || best[0].cost > .6 || best[0].turn > .8)) {
       // Far balls: also with the head beside the line,
@@ -347,9 +377,9 @@
     const k = body.k, t = b.t, frameOf = t.hips, left = [frameOf[0], frameOf[3], frameOf[6]], up = [frameOf[1], frameOf[4], frameOf[7]], front = [frameOf[2], frameOf[5], frameOf[8]], {T1, T2, leg} = body, angle = Math.atan2(h[2], h[0]);
     const H = {L: body.hip(t, 'L'), R: body.hip(t, 'R')}, parts = [[.4, 25], [.75, 21]], inside = (a, m, e) => { let c = 0; for (const [u, r] of parts) { const v = lerp3(a, m, u); c += deep(v[0], v[1], v[2], r * k); } const v = lerp3(m, e, .5); return c + deep(m[0], m[1], m[2], 18 * k) + deep(v[0], v[1], v[2], 15 * k) + deep(e[0], e[1], e[2], 14 * k); };
     // On the floor.
-    const floor = {L: [], R: []}, yawOf = {L: angle - .06, R: angle + .72};
+    const floor = {L: [], R: []}, F = body.form, yawOf = {L: angle - .06, R: angle + F.toe};
     for (const s of ['L', 'R']) {
-      const a = H[s], ahead = level(yawOf[s]), [ta, tb, wa] = s === 'R' ? [-52, 6, 75] : [62, -26, 70];
+      const a = H[s], ahead = level(yawOf[s]), [ta, tb, wa] = s === 'R' ? [...F.rear, 75] : [...F.front, 70];
       for (let i = -170; i <= 130; i += 20) for (let j = -110; j <= 110; j += 20) {
         let e = [a[0] + (h[0] * i + right[0] * j) * k, ground, a[2] + (h[2] * i + right[2] * j) * k]; const far = len(sub(e, a)), lift = Math.max(0, far - leg * .997); if (lift > 34 * k) continue;
         let c = .22 * ((i - ta) / wa) ** 2 + .30 * ((j - tb) / 45) ** 2 + (s === 'R' ? 7 : 3.4) * Math.max(0, (s === 'R' ? .988 : .97) - far / leg) + lift / k * .016;
@@ -446,10 +476,20 @@
     return {pts: out, at, long: at[at.length - 1], point(s) { let i = 1; while (i < at.length - 1 && at[i] < s) i++; const t = clamp((s - at[i - 1]) / Math.max(1e-6, at[i] - at[i - 1]), 0, 1), p = out[i - 1], q = out[i]; return [mix(p[0], q[0], t), mix(p[1], q[1], t), Math.atan2(q[1] - p[1], q[0] - p[0])]; }};
   }
 
-  globalThis.createFigure = (T, scene, changed) => {
+  let dust = null;
+  const dusty = T => {
+    if (dust) return dust;
+    const d = new Uint16Array(32768), half = T.DataUtils.toHalfFloat; let seed = 20261227;
+    for (let i = 0; i < d.length; i++) { seed = Math.imul(seed ^ seed >>> 15, 2246822519) + 0x9e3779b9 | 0; d[i] = half(((seed ^ seed >>> 13) >>> 0) / 4294967296); }
+    const t = new T.Data3DTexture(d, 32, 32, 32); t.format = T.RedFormat; t.type = T.HalfFloatType; t.minFilter = t.magFilter = T.LinearFilter; t.wrapS = t.wrapT = t.wrapR = T.RepeatWrapping; t.needsUpdate = true; t.userData.keep = true;
+    return dust = t;
+  };
+
+  // settle: sends a texture to the graphics chip ahead of time, ripe: resolves once the shaders are made.
+  globalThis.createFigure = (T, scene, changed, index = 0, {settle, ripe} = {}) => {
     const root = new T.Group(); root.name = 'Person'; root.visible = false; scene.add(root);
-    const {LAMP} = createGear, blank = new T.DataTexture(new Uint8Array([90, 90, 90, 255]), 1, 1); blank.needsUpdate = true;
-    const shared = {bones: {value: new Float32Array(81 * 4)}, blink: {value: 0}, glance: {value: 0}, inked: {value: 0}, art: {value: blank}, mug: {value: blank}, lock: {value: blank}, probe: {value: blank}, range: {value: 1}, power: {value: 1}, sky: {value: 1}, veil: {value: 0}, skin: {value: new T.Vector3(.6, .4, .3)}, shoe0: {value: new T.Vector3()}, shoe1: {value: new T.Vector3()}, neckband: {value: new T.Vector3()},
+    const {LAMP} = createGear, blank = new T.DataTexture(new Uint8Array([90, 90, 90, 255]), 1, 1); blank.needsUpdate = true; blank.userData.keep = true;
+    const shared = {bones: {value: new Float32Array(81 * 4)}, blink: {value: 0}, glance: {value: 0}, inked: {value: 0}, dust: {value: dusty(T)}, art: {value: blank}, mug: {value: blank}, lock: {value: blank}, probe: {value: blank}, range: {value: 1}, power: {value: 1}, sky: {value: 1}, veil: {value: 0}, skin: {value: new T.Vector3(.6, .4, .3)}, shoe0: {value: new T.Vector3()}, shoe1: {value: new T.Vector3()}, neckband: {value: new T.Vector3()},
       cloth: {value: new T.Vector3(.2, .2, .2)}, iris: {value: new T.Vector3(.055, .026, .012)}, lamp: {value: new T.Vector4(LAMP.x, LAMP.z, LAMP.w, LAMP.d)}, lampY: {value: new T.Vector2(LAMP.y, LAMP.gap)}};
     const material = u => new T.ShaderMaterial({vertexShader: vertex, fragmentShader: fragment, side: T.DoubleSide, uniforms: {...shared, unit: {value: u}}});
     const skinned = {40: material(40), 300: material(300)};
@@ -461,41 +501,62 @@
       stencilWrite: true, stencilFunc: T.NotEqualStencilFunc, stencilRef: i + 2, stencilZPass: T.ReplaceStencilOp,
       uniforms: {bones: shared.bones, unit: {value: 40}, blink: {value: 0}, from: {value: new T.Vector4(LAMP.x + i * LAMP.gap, LAMP.y + 60, LAMP.z, 0)}, ground: {value: .22}, veil: shared.veil, lean},
       fragmentShader: 'varying vec3 p; varying float above; uniform float veil, lean; void main(){ if (above < 6. || p.x < -1. || p.x > 1001. || p.z < -1. || p.z > 501.) discard; gl_FragColor = vec4(0.,0.,0.,.17*lean*(1.-veil)); }'}));
-    const meshes = [], owned = [], dark = [];
+    const meshes = [], owned = [], dark = [], skull = []; // skull: what one does not see of oneself
     let bones = null, who = null, wanted = '', hands = {}, art = [];
     const geometry = (d, change) => {
       const g = new T.BufferGeometry(), P = new Int16Array(bytes(d.p)), N = new Int8Array(bytes(d.nr)), I = new Uint16Array(bytes(d.i));
       const p3 = new Float32Array(d.n * 3), n4 = new Float32Array(d.n * 4);
       for (let i = 0; i < d.n; i++) { for (let a = 0; a < 3; a++) { p3[i * 3 + a] = P[i * 4 + a]; n4[i * 4 + a] = N[i * 4 + a] / 127; } n4[i * 4 + 3] = N[i * 4 + 3] / 127; }
-      const bi = new Uint8Array(bytes(d.bi)); change?.(p3, n4, bi, I);
+      const bi = new Uint8Array(bytes(d.bi)); const bw = new Uint8Array(bytes(d.bw)); change?.(p3, n4, bi, I, bw);
       const n8 = new Int8Array(n4.map(v => v * 127)), p16 = new Int16Array(p3);
-      g.setAttribute('position', new T.BufferAttribute(p16, 3)); g.setAttribute('dir', new T.BufferAttribute(n8, 4, true)); g.setAttribute('tint', new T.BufferAttribute(new Uint8Array(bytes(d.c)), 4, true));
-      g.setAttribute('bi', new T.BufferAttribute(bi, 4)); g.setAttribute('bw', new T.BufferAttribute(new Uint8Array(bytes(d.bw)), 4, true)); g.setIndex(new T.BufferAttribute(I, 1));
+      const ink = new Uint8Array(bytes(d.c)); if (d.mitt) { const m = new Uint8Array(bytes(d.g)); for (let i = 0; i < d.n; i++) { ink[i * 4] = m[i]; ink[i * 4 + 3] = 13; } }
+      g.setAttribute('position', new T.BufferAttribute(p16, 3)); g.setAttribute('dir', new T.BufferAttribute(n8, 4, true)); g.setAttribute('tint', new T.BufferAttribute(ink, 4, true));
+      g.setAttribute('bi', new T.BufferAttribute(bi, 4)); g.setAttribute('bw', new T.BufferAttribute(bw, 4, true)); g.setIndex(new T.BufferAttribute(I, 1));
       if (d.uv) g.setAttribute('uv', new T.BufferAttribute(new Int16Array(bytes(d.uv)), 2, true));
       if (d.lid) g.setAttribute('lid', new T.BufferAttribute(new Int8Array(bytes(d.lid)), 4, true));
       return g;
     };
+    /* A shadow needs no buttons: points that lie close together and hang on the same bone
+       become one, which leaves about a fifth of the triangles for the three shadows. */
+    const coarse = (g, cell) => {
+      const P = g.attributes.position.array, B = g.attributes.bi.array, I = g.index.array, seen = new Map(), to = new Uint16Array(P.length / 3), out = [];
+      for (let i = 0; i < to.length; i++) {
+        const k = ((Math.round(P[i * 3] / cell) + 512) * 1024 + Math.round(P[i * 3 + 1] / cell) + 512) * 1024 + Math.round(P[i * 3 + 2] / cell) + 512 + B[i * 4] * 2 ** 31, at = seen.get(k);
+        if (at === undefined) seen.set(k, to[i] = i); else to[i] = at;
+      }
+      const had = new Set();
+      for (let i = 0; i < I.length; i += 3) {
+        const a = to[I[i]], b = to[I[i + 1]], c = to[I[i + 2]]; if (a === b || b === c || a === c) continue;
+        const [x, y, z] = [a, b, c].sort((p, q) => p - q), k = (x * 65536 + y) * 65536 + z; if (had.has(k)) continue; had.add(k); out.push(a, b, c);
+      }
+      const t = new T.BufferGeometry(); for (const n of ['position', 'dir', 'tint', 'bi', 'bw', 'lid', 'uv']) if (g.attributes[n]) t.setAttribute(n, g.attributes[n]);
+      t.setIndex(new T.BufferAttribute(new Uint16Array(out), 1)); return t;
+    };
     const show = (g, u, shade = true) => {
       const m = new T.Mesh(g, skinned[u]), all = [m]; m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = -1;
-      if (shade) for (const s of shades) { const q = new T.Mesh(g, s); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = 1.2; all.push(q); dark.push(q); }
+      const low = shade && coarse(g, u === 300 ? 900 : 480); if (low) owned.push(low);
+      if (shade) for (const s of shades) { const q = new T.Mesh(low, s); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = 1.2; all.push(q); dark.push(q); }
       root.add(...all); owned.push(g); return all;
     };
-    function clear() { for (const m of [...root.children]) if (m.userData.keep !== true) root.remove(m); for (const g of owned) g.dispose(); owned.length = 0; meshes.length = 0; dark.length = 0; hands = {}; bones = null; for (const t of art) t.dispose(); art = []; }
+    function clear() { for (const m of [...root.children]) if (m.userData.keep !== true) root.remove(m); for (const g of owned) g.dispose(); owned.length = 0; meshes.length = 0; dark.length = 0; skull.length = 0; hands = {}; bones = null; for (const t of art) t.dispose(); art = []; }
     /* The person who comes to the table: id in Catalog.people, and the name on the shirt. */
     async function set(id, name) {
       const key = id + '|' + name; if (key === wanted) return; wanted = key;
       const person = Catalog.people[id]; if (!person) { clear(); who = null; return; }
       try {
-        const head = await load(id), [body, hand] = await Promise.all([load('b-' + head.body), load('hands')]), hair = head.lock ? await load(head.lock) : null, [image, face, locks] = await Promise.all([picture(head.art), picture(head.mug), hair && picture(hair.art)]);
+        const head = await load(id), [plain, hand] = await Promise.all([load('b-' + head.body), load('hands')]), body = shaped(plain, person.build), hair = head.lock ? await load(head.lock) : null, [image, face, locks] = await Promise.all([picture(head.art), picture(head.mug), hair && picture(hair.art)]);
         if (wanted !== key) return;
-        clear(); who = id; bones = createBones(body, person.size || 1);
+        // Unpacked in bites, out of sight; the one before stays gone meanwhile.
+        const step = Load.bites(4); ready = false; root.visible = false; clear(); who = id; const mine = bones = createBones(body, person.size || 1, person.form);
+        const late = async () => { await step(); return wanted !== key; };
         const sheet = document.createElement('canvas'); sheet.width = image.width; sheet.height = image.height;
         const c = sheet.getContext('2d'); c.drawImage(image, 0, 0); print(c, person, name);
         const paper = (from, slot) => { const t = new T.CanvasTexture(from); t.flipY = false; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = slot === 'lock' ? T.RepeatWrapping : T.ClampToEdgeWrapping; shared[slot].value = t; art.push(t); };
         paper(sheet, 'art'); paper(face, 'mug'); if (locks) paper(locks, 'lock'); if (head.iris) shared.iris.value.fromArray(head.iris);
         shared.skin.value.fromArray(head.skin); shared.inked.value = head.inked || 0; shared.shoe0.value.fromArray(head.shoe[0]); shared.shoe1.value.fromArray(head.shoe[1]); shared.neckband.value.fromArray(head.collar);
+        for (const t of [...art]) { await Load.next(); if (wanted !== key) return; settle?.(t); }
         // How far the belly stands out where the waiting hands are.
-        bones.belly = 0; show(geometry(body.mesh, p => { for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i]) < 3000 && p[i + 1] > 14800 && p[i + 1] < 17800) bones.belly = Math.max(bones.belly, p[i + 2] / 40); }), 40); show(geometry(head.mesh), 40); show(geometry(head.mane), 'hair');
+        mine.belly = 0; show(geometry(body.mesh, (p, n, bi, I, bw) => { body.warp?.(p, n, bi, bw); for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i]) < 3000 && p[i + 1] > 14800 && p[i + 1] < 17800) mine.belly = Math.max(mine.belly, p[i + 2] / 40); }), 40); if (await late()) return; skull.push(show(geometry(head.mesh), 40)[0]); if (await late()) return; skull.push(show(geometry(head.mane), 'hair')[0]); if (await late()) return;
         // Hands come in their own frame; here they are set on the wrists.
         const Q = PI * 27 / 180, J = body.joints, wrist = (side, slim) => (p, n, bi, I) => {
           const s = side === 'L' ? 1 : -1, u = [s * Math.cos(Q), -Math.sin(Q), 0], v = [s * Math.sin(Q), Math.cos(Q), 0], j = J['hand' + side], b = body.bones.indexOf('hand' + side), slot = side === 'L' ? 0 : 1;
@@ -508,9 +569,11 @@
           }
           if (s < 0) for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; }
         };
-        const slim = person.hand || 1, handShow = (kind, side) => { const u = {...skinned[300].uniforms, bones: {value: new Float32Array(81 * 4)}, veil: {value: 0}}, m = skinned[300].clone(); m.uniforms = {...u, unit: {value: 300}}; const g = geometry(hand[kind], wrist(side, slim)), all = show(g, 300, false); all[0].material = m; all[0].visible = false; const sh = shades.map(s => { const c3 = s.clone(); c3.uniforms = {...s.uniforms, unit: {value: 300}, bones: u.bones}; const q = new T.Mesh(g, c3); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = 1.2; q.visible = false; root.add(q); return q; }); return {all: [all[0], ...sh], bones: u.bones.value, thin: m.uniforms.veil, side}; };
-        hands = {calmL: handShow('calm', 'L'), bridgeL: handShow('bridge', 'L'), standL: handShow('stand', 'L'), gripL: handShow('grip', 'L'), gripR: handShow('grip', 'R'), J};
+        const slim = person.hand || 1, handShow = (kind, side) => { const u = {...skinned[300].uniforms, bones: {value: new Float32Array(81 * 4)}, veil: {value: 0}}, m = skinned[300].clone(); m.uniforms = {...u, unit: {value: 300}}; const g = geometry({...hand[kind], mitt: side === 'L' && !!hand[kind].g}, wrist(side, slim)), all = show(g, 300, false); all[0].material = m; all[0].visible = false; const sh = shades.map(s => { const c3 = s.clone(); c3.uniforms = {...s.uniforms, unit: {value: 300}, bones: u.bones}; const q = new T.Mesh(g, c3); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = 1.2; q.visible = false; root.add(q); return q; }); return {all: [all[0], ...sh], bones: u.bones.value, thin: m.uniforms.veil, side}; };
+        const all = {J}; for (const [n, kind, side] of [['calmL', 'calm', 'L'], ['bridgeL', 'bridge', 'L'], ['standL', 'stand', 'L'], ['gripL', 'grip', 'L'], ['gripR', 'grip', 'R']]) { all[n] = handShow(kind, side); if (await late()) return; }
+        hands = all;
         hands.pivot = hand.pivot; hands.flat = hand.flat; hands.foot = hand.foot; hands.axes = hand.axes; hands.slim = slim;
+        await ripe?.(root); if (wanted !== key) return;
         ready = true; act.done = false; changed?.();
       } catch (e) { console.warn(String(e)); }
     }
@@ -522,9 +585,11 @@
     }
 
     // ---- what the person is doing
-    const act = {x: 1130, z: -210, face: PI * .75, bend: 0, way: null, gone: 0, step: 0, speed: 0, plan: null, spot: null, done: false, time: 0, headYaw: null, look: [500, 250], sit: 0, seat: null, job: null, still: 0, off: 0, nod: 0, wink: 2, shuffle: 0, kind: 'calmL', was: '', mix: 1};
+    const act = {x: 1130, z: -210, face: PI * .75, bend: 0, way: null, gone: 0, step: 0, speed: 0, plan: null, spot: null, done: false, time: 0, headYaw: null, look: [500, 250], sit: 0, seat: null, job: null, still: 0, off: 0, nod: 0, wink: 2, shuffle: 0, kind: 'calmL', was: '', mix: 1, idle: 0, fuss: 0, doing: '', roll: 0, slide: 330, near: 0, sight: 0, sent: 0};
     let ready = false, last = null, visible = false;
-    const cue = {tip: [0, 0, 0], dir: [0, 1, 0], on: false, rest: null};
+    const cue = {tip: [0, 0, 0], dir: [0, 1, 0], on: false, rest: null, roll: 0};
+    // The cube of chalk, seen only while it is used.
+    const cube = new T.Mesh(new T.BoxGeometry(9.4, 8.2, 9.4), new T.MeshPhongMaterial({color: 0x2f7fb4, specular: 0x111111})); cube.visible = false; cube.userData.keep = true; root.add(cube);
     const sideOf = w => { const h = level(w); return [h, [-h[2], 0, h[0]]]; };
     const mapHand = (u, v, w) => ({u, v, w});
     function carry(k, w, x, z, walking, phase, wait) {
@@ -547,6 +612,20 @@
       }
       return {q, cue: {grip, dir, g}, uHint, handL, poleR: add([r[0] * .55, -.9, r[2] * .55], h, -.5)};
     }
+    /* What people do with the cue between two shots.
+       chalk: the tip in front of the chest, the left hand below it, the right one turns the
+       cube on it. show: the cue lies across both hands before the eyes, is rolled between
+       the fingers, passed along and brought closer (act.roll, act.slide, act.near). */
+    function busyHands(k, q) {
+      const w = act.face, [h, r] = sideOf(w), E = q.eye, t = act.time, at = (a, b, y) => [E[0] + h[0] * a * k + r[0] * b * k, E[1] + y * k, E[2] + h[2] * a * k + r[2] * b * k];
+      if (act.doing === 'chalk') {
+        const turn = Math.sin(t * 9), tip = at(66 + 2 * turn, 4, -92 + 1.6 * Math.cos(t * 9)), dir = unit(add(add(r.map(v => v * -.46), h, .06), UP, -.9));
+        return {grip: add(tip, dir, 3), dir, g: 3, hint: add(add(r.map(v => v * -.5), h, .5 + .35 * turn), UP, .2), poleR: add(add(r.map(v => v * .75), h, -.3), UP, -.7), left: {on: add(tip, dir, 104 * k), dir, u: add(h, r, .3), pole: [-r[0] * .7 - h[0] * .3, -.8, -r[2] * .7 - h[2] * .3]}, look: w - .02, pitch: .52, tip};
+      }
+      const near = act.near, s = act.slide, C = at(mix(142, 92, near), 0, mix(-78, -40, near) + Math.sin(t * 1.3) * .6), dir = unit(add(add(r.slice(), UP, -.05), h, -.10));
+      const right = Math.min(546, s + 152 * k), left = Math.max(26, s - 152 * k);
+      return {grip: add(C, dir, right - s), dir, g: right, hint: add(h, UP, .35), poleR: add(add(r.map(v => v * .5), h, -.35), UP, -1), left: {on: add(C, dir, left - s), dir, u: add(h, UP, .35), pole: [-r[0] * .5 - h[0] * .35, -1, -r[2] * .5 - h[2] * .35]}, look: w, pitch: .40, at: C};
+    }
     // The right hand (or the left, mirrored) closed around the cue at a point of it.
     function around(point, dir, hint, side) {
       const w = dir.map(v => -v), u = unit(sub(hint, w.map(v => v * dot(hint, w)))), c = cross(u, w), v = side === 'R' ? c.map(e => e) : c.map(e => -e), s = hands.slim * bones.k;
@@ -568,8 +647,16 @@
     }
     function pose(line) {
       const k = bones.k, b = act.bend, e = easy(b), walking = clamp(act.speed / 380, 0, 1), P = act.plan, S = act.seat ? easy(act.sit) : 0;
-      const c = carry(k, act.face, act.x, act.z, walking, act.step, act.wait && !act.seat && walking < .05 && b < .02 ? 1 : 0);
-      const q = c.q; let out = {...q}, grip = c.cue.grip, dir = c.cue.dir, g = c.cue.g, hint = c.uHint, poleR = c.poleR, left = leftOf(c.handL), kindL = c.handL.kind, sit = null, m = 0; cue.rest = null;
+      // From the cue at one's side to the cue set down in front, never from one picture to the next.
+      const idle = easy(act.idle), c = carry(k, act.face, act.x, act.z, walking, act.step, idle > .5 ? 1 : 0), c2 = idle > 0 && idle < 1 ? carry(k, act.face, act.x, act.z, walking, act.step, idle > .5 ? 0 : 1) : null;
+      const q = c.q; let out = {...q}, grip = c.cue.grip, dir = c.cue.dir, g = c.cue.g, hint = c.uHint, poleR = c.poleR, left = leftOf(c.handL), kindL = c.handL.kind, sit = null, m = 0; cue.rest = null; cue.roll = 0;
+      if (c2) { const u = idle > .5 ? 1 - idle : idle, lift = Math.sin(idle * PI) * 16 * k; grip = add(lerp3(grip, c2.cue.grip, u), UP, lift); dir = unit(lerp3(dir, c2.cue.dir, u)); g = mix(g, c2.cue.g, u); hint = lerp3(hint, c2.uHint, u); poleR = lerp3(poleR, c2.poleR, u); left = blend(left, leftOf(c2.handL), u, lift * .5); }
+      cube.visible = false;
+      if (act.fuss > 0) {
+        const f = easy(act.fuss) * (1 - e), x = busyHands(k, q); grip = lerp3(grip, x.grip, f); grip[1] += Math.sin(f * PI) * 12 * k; dir = unit(lerp3(dir, x.dir, f)); g = mix(g, x.g, f); hint = lerp3(hint, x.hint, f); poleR = lerp3(poleR, x.poleR, f); left = blend(left, leftOf(x.left), f, 8 * k * Math.sin(f * PI)); if (f > .45) kindL = 'gripL';
+        out.look = q.look + wrap(x.look - q.look) * f; out.pitch = mix(q.pitch, x.pitch, f); cue.roll = act.doing === 'show' ? act.roll * f : 0;
+        if (x.tip && act.fuss > .8) { cube.visible = true; cube.position.set(x.tip[0], x.tip[1] + 4.6 * k, x.tip[2]); cube.rotation.y = -act.face + .5 * Math.sin(act.time * 9); }
+      }
       if (S > 0) {
         // Down onto the seat: the trunk leans forward while the hips go back.
         sit = seated(k, q); const dip = Math.sin(S * PI);
@@ -607,7 +694,7 @@
         if (bent > most) { left.u = unit(add(f.map(v => v * Math.sin(bent - most)), left.u, Math.sin(most))); left.v = unit(sub(left.v, left.u.map(v => v * dot(left.v, left.u)))); left.w = cross(left.u, left.v); }
         if (ml < .5) kindL = c.handL.kind;
       }
-      const tip = add(grip, dir, -g); handR = around(grip, dir, hint, 'R'); handR.pole = poleR; out.handR = handR; out.handL = left;
+      act.eye = out.eye; const tip = add(grip, dir, -g); handR = around(grip, dir, hint, 'R'); handR.pole = poleR; out.handR = handR; out.handL = left;
       // The wrist stays nearly straight: the hand turns about the cue towards the forearm.
       for (let i = 0; i < 3; i++) { const p = out.handR.pole; out.handR = around(grip, dir, foreOf(out, out.handR, 'R'), 'R'); out.handR.pole = p; }
       if (cue.rest && kindL === 'gripL' && b > .5) for (let i = 0; i < 2; i++) { const p = out.handL.pole; out.handL = around(out.handL.at0 || (out.handL.at0 = add(cue.rest.a, cue.rest.dir, dot(sub(out.handL.at, cue.rest.a), cue.rest.dir))), cue.rest.dir, foreOf(out, out.handL, 'L'), 'L'); out.handL.pole = p; }
@@ -642,10 +729,10 @@
        o.near: where to go while still thinking. Returns true while something moves. */
     const fits = (P, l) => !!P && !!l && P.long === l.long && Math.abs(P.back - l.back) < 14 && P.hold === l.hold && Math.abs(P.rise - l.dir[1]) < (P.poleR ? .16 : .12) && Math.hypot(P.ball[0] - l.ball[0], P.ball[2] - l.ball[2]) < 2 && Math.abs(wrap(l.angle - P.angle)) < .16;
     function think(l, all) {
-      if (!fits(act.job?.line, l)) act.job = {line: l, steps: plan(bones, l)};
+      if (!fits(act.job?.line, l)) act.job = {line: {...l, rise: l.dir[1]}, steps: plan(bones, l)}; // rise: what fits compares
       // A few milliseconds of every picture, so that the others see the stance at once.
-      const until = performance.now() + 4.5;
-      for (let i = 0; i < 4 || all || performance.now() < until; i++) {
+      const until = performance.now() + 4;
+      for (let i = 0; i < 2 || all || performance.now() < until; i++) {
         const e = act.job.steps.next(); if (!e.done) continue;
         act.plan = Object.assign(e.value, {ball: l.ball, long: l.long, back: l.back, hold: l.hold, rise: l.dir[1]}); act.job = null; if (act.plan.rest) restSpot(l); return;
       }
@@ -659,23 +746,34 @@
       let goal = null, bend = 0; const line = o.line, aim = o.goal || line;
       // Whoever has just played is still where the shot was played from.
       if (!seen && o.from && !o.jump && !o.at) { [act.x, act.z] = pushOut(o.from[0], o.from[1], OUT + 46 * k); act.face = Math.atan2(250 - act.z, 500 - act.x); act.bend = act.sit = act.speed = 0; act.way = act.plan = null; }
-      if (o.jump) { act.bend = act.sit = 0; act.plan = act.job = null; if (!o.turn) choose(o); }
+      if (o.jump) { act.bend = act.sit = act.fuss = act.sight = 0; act.plan = act.job = null; if (!o.turn) choose(o); }
       if (line) { act.still = act.last === line.angle ? act.still + dt : 0; act.last = line.angle; }
       if (aim && !o.swing && act.bend < .02 && !fits(act.plan, aim) && (o.jump || !act.plan || o.goal || act.still > .15)) think(aim, o.jump);
       const mine = !!act.plan && (!!o.swing || fits(act.plan, aim));
       if (line && act.plan) act.off += (clamp(wrap(line.angle - act.plan.angle), -.35, .35) - act.off) * rate(dt, act.bend > .02 ? .03 : .001);
       if (o.turn) {
         act.wait = false;
-        if (mine || line && act.bend > .5 && act.still < .35 && Math.abs(wrap(line.angle - act.plan.angle)) < .4) { goal = act.plan.stand; bend = 1; }
-        else if (o.near && !line && act.bend < .02) goal = pushOut(o.near[0], o.near[1], OUT + 46 * k);
-      } else { if (act.bend < .02) act.plan = act.job = null; if (!o.busy || !act.spot) choose(o); goal = act.spot; }
-      if (!goal) goal = [act.x, act.z];
+        // A look along the line of the shot from half a step back, then down into it.
+        if (mine && act.bend < .02 && !o.swing && !o.jump && act.sight < 1 && o.sight) { const P = act.plan, a = level(P.angle); goal = pushOut(P.stand[0] - a[0] * 34 * k, P.stand[1] - a[2] * 34 * k, OUT + 46 * k); if (Math.hypot(goal[0] - act.x, goal[1] - act.z) < 6 && Math.abs(wrap(P.angle - act.face)) < .5) act.sight += dt / o.sight; act.gaze = P.angle; }
+        else if (mine && act.sight >= 1 && Math.hypot(act.plan.stand[0] - act.x, act.plan.stand[1] - act.z) < 60 * k) { goal = [act.x, act.z]; bend = 1; } // the step into the shot is part of bending down
+        else if (mine || line && act.bend > .5 && act.still < .35 && Math.abs(wrap(line.angle - act.plan.angle)) < .4) { goal = act.plan.stand; bend = 1; }
+        // While the stance is still being worked out one is already on the way.
+        else if (o.near && act.bend < .02) goal = pushOut(o.near[0], o.near[1], OUT + 46 * k);
+      } else if (o.does === 'show' && o.near) { if (act.bend < .02) act.plan = act.job = null; goal = pushOut(o.near[0], o.near[1], OUT + 46 * k); act.spot = null; act.wait = false; }
+      else { if (act.bend < .02) act.plan = act.job = null; if (!o.busy || !act.spot) choose(o); goal = act.spot; }
+      if (!goal || o.does === 'show' && !o.near) goal = [act.x, act.z];
+      if (!o.turn || o.swing || o.near && !aim) { if (act.bend < .02) act.sight = 0; if (!o.swing) act.gaze = null; }
       if (act.posed && !o.at) { act.posed = false; choose(o); if (act.spot) [act.x, act.z] = act.spot; act.face = act.seat ? act.seat.yaw : Math.atan2(250 - act.z, 500 - act.x); act.sit = act.seat ? 1 : 0; act.wait = !o.turn; }
       if (o.at) { act.posed = true; [act.x, act.z, act.face] = o.at; act.speed = act.bend = act.sit = 0; act.seat = act.way = null; act.wait = true; }
       if (o.stay || o.at) goal = [act.x, act.z];
       const chair = !o.turn && !o.at && goal === act.spot ? act.seat : null, far = Math.hypot(goal[0] - act.x, goal[1] - act.z);
       if (o.jump && (bend || !o.turn)) { act.x = goal[0]; act.z = goal[1]; act.way = null; act.speed = 0; if (bend) { act.face = act.plan.q.yaw; act.bend = 1; } else { act.face = chair ? chair.yaw : Math.atan2(250 - act.z, 500 - act.x); act.sit = chair ? 1 : 0; } }
       act.shuffle *= 1 - rate(dt, .06);
+      // Hands busy with the cue: only while standing still.
+      const does = act.bend < .02 && act.sit < .02 && far <= 5 ? o.does || '' : '', now = does && (!act.fuss || act.doing === does); if (now) act.doing = does;
+      act.fuss = now ? Math.min(1, act.fuss + dt / .7) : Math.max(0, act.fuss - dt / .55);
+      if (o.show2) { const s = o.show2, q = rate(dt, o.inside ? .05 : .12); act.roll += (s.roll - act.roll) * q; act.slide += (s.slide - act.slide) * q; act.near += (s.near - act.near) * q; }
+      act.idle = clamp(act.idle + (act.wait && !act.seat && act.speed < 20 && act.bend < .02 && !act.fuss ? dt : -dt) / .55, 0, 1); if (o.jump || o.at) act.idle = act.wait && !act.seat ? 1 : 0;
       // First stand up, then go, then bend or sit down.
       if (far > 5 && (act.bend > 0 || act.sit > 0)) { act.bend = Math.max(0, act.bend - dt / (.85 * (act.plan?.slow || 1))); act.sit = Math.max(0, act.sit - dt / 1.0); }
       else if (far > 5) {
@@ -685,7 +783,8 @@
         act.step += act.speed * dt / (2 * 82 * k * act.pace / .6); act.face += wrap(w - act.face) * rate(dt, .11);
       } else {
         act.way = null; act.speed = Math.max(0, act.speed - 1800 * dt);
-        const to = bend ? act.plan.q.yaw : chair ? chair.yaw : Math.atan2(250 - act.z, 500 - act.x), off = wrap(to - act.face); act.face += off * rate(dt, bend ? .12 : .2); if (Math.abs(off) > .2) { act.step += dt * 1.5; act.shuffle += (1 - act.shuffle) * rate(dt, .05); }
+        const to = bend ? act.plan.q.yaw : chair ? chair.yaw : act.gaze ?? (o.does === 'show' && o.facing != null ? o.facing : Math.atan2(250 - act.z, 500 - act.x)), off = wrap(to - act.face); act.face += off * rate(dt, bend ? .12 : .2); if (Math.abs(off) > .2) { act.step += dt * 1.5; act.shuffle += (1 - act.shuffle) * rate(dt, .05); }
+        if (act.fuss > .05) bend = 0;
         if (bend && Math.abs(off) < .5) act.bend = Math.min(1, act.bend + dt / (1.1 * (act.plan.slow || 1))); else if (!bend) { act.bend = Math.max(0, act.bend - dt / (.85 * (act.plan?.slow || 1))); if (!act.bend) act.wait = !o.turn; }
         if (chair && Math.abs(off) < .3 && !act.bend) act.sit = Math.min(1, act.sit + dt / 1.25); else if (!chair) act.sit = Math.max(0, act.sit - dt / 1.0);
       }
@@ -703,9 +802,10 @@
       act.nod += ((o.swing || act.time * .8 % 2 < 1 ? 0 : 1) - act.nod) * rate(dt, .10);
       const ln = line || act.line; if (line) act.line = line;
       act.ready = mine && act.bend >= 1 && act.speed < 1;
-      const moving = act.speed > 1 || act.bend !== (bend ? 1 : 0) || act.sit !== (chair ? 1 : 0) || far > 5 || !!act.job;
+      const moving = act.speed > 1 || act.fuss > 0 || act.idle > 0 && act.idle < 1 || act.bend !== (bend ? 1 : 0) || act.sit !== (chair ? 1 : 0) || far > 5 || !!act.job;
       // Nobody works out or draws a person behind the camera.
-      if (o.sees && act.bend < .02 && !o.sees(act.x, -80, act.z, 330 * k)) { root.visible = false; cue.on = false; return moving; }
+      if (o.sees && !o.inside && act.bend < .02 && !o.sees(act.x, -80, act.z, 330 * k)) { root.visible = false; cue.on = false; act.seen = false; return moving; }
+      act.seen = true;
       lean.value = smooth(.15, .8, act.bend); for (const m of dark) m.visible = lean.value > 0;
       // Standing, the eyes go down to the table more than the head does, and the lids with them.
       const low = clamp((act.headDown || 0) * .55, 0, .32) * (1 - act.bend); shared.glance.value = 4.6 * Math.sin(low); shared.blink.value = Math.max(shared.blink.value, low * .9);
@@ -720,7 +820,7 @@
         const R = [930, 340, 680], C = [500, -20, 250], E = [o.eye.x, o.eye.y, o.eye.z], P = [act.x, bones.at.chest[1], act.z], e = E.map((v, i) => (v - C[i]) / R[i]), d = P.map((v, i) => (v - E[i]) / R[i]);
         const t = -dot(e, d) / dot(d, d), miss = Math.hypot(...e.map((v, i) => v + d[i] * t)); hides = Math.max((1 - smooth(.95, 1.25, miss)) * smooth(1.02, 1.16, t), 1 - smooth(330, 560, near));
       }
-      shared.veil.value = Math.max(hides, 1 - smooth(120, 190, near)); if (shared.veil.value > .97) { root.visible = false; cue.on = false; }
+      shared.veil.value = o.inside ? 0 : Math.max(hides, 1 - smooth(120, 190, near)); for (const m of skull) m.visible = !o.inside; if (shared.veil.value > .97) { root.visible = false; cue.on = false; }
       for (const n of ['calmL', 'bridgeL', 'standL', 'gripL', 'gripR']) {
         const h = hands[n], old = n === act.was && act.mix < 1, on = n === 'gripR' || n === kindL || old; h.all.forEach((m, i) => { m.visible = on && (!i || lean.value > 0 && !old); }); if (!on) continue;
         h.thin.value = Math.max(shared.veil.value, n === 'gripR' || !act.was ? 0 : old ? smooth(.5, 1, act.mix) : 1 - smooth(0, .5, act.mix));
@@ -753,7 +853,9 @@
     // Light of the room the person stands in.
     function room(r) { shared.probe.value = r?.probe || blank; shared.range.value = r?.probe ? r.range : .35; shared.power.value = .62 * (r?.power ?? 1); shared.sky.value = .8 * (r?.sky ?? 1); }
     return {root, set, update, cue, act, room, cloth(c) { shared.cloth.value.set(c.r, c.g, c.b); },
-      get ready() { return ready; }, get who() { return who; }, get visible() { return visible; }, get set0() { return !!act.ready; }, get high() { return visible && bones?.at.head ? bones.at.head[1] + 48 * bones.k : 0; }, get place() { return [act.x, act.z]; }, get seated() { return act.sit; }, bones: () => bones,
+      get ready() { return ready; }, get who() { return who; }, get visible() { return visible; }, get set0() { return !!act.ready; }, get high() { return visible && bones?.at.head ? bones.at.head[1] + 48 * bones.k : 0; }, get place() { return [act.x, act.z]; },
+      // Eyes, and the cue if it is held up to be looked at, for a camera that looks at this person or through these eyes.
+      get eye() { return act.eye; }, get elbow() { return act.seen && act.bend > .3 ? bones?.at.foreR : null; }, get top() { const k = bones ? bones.k : 1; return act.seen && act.eye ? act.eye : [act.x, FLOOR + bones?.tall * mix(1, .74, act.sit), act.z]; }, get seated() { return act.sit; }, bones: () => bones,
       dispose() { wanted = ''; clear(); scene.remove(root); for (const m of [skinned[40], skinned[300], skinned.hair, ...shades]) m.dispose(); blank.dispose(); }};
   };
   globalThis.createFigure.stance = stance; globalThis.createFigure.createBones = createBones;

@@ -52,14 +52,14 @@
     function stand(at) {
       const was = shelf; shelf = at; for (const b of $('galleryTabs').children) b.classList.toggle('selected', b.dataset.shelf === at);
       $('galleryTabs').querySelector('.selected').scrollIntoView({block: 'nearest', inline: 'center'});
-      $('galleryList').className = shelf === 'people' ? 'faces' : ''; $('galleryList').innerHTML = Object.entries(list()).map(([k, v], i, all) => (v.group && v.group !== all[i - 1]?.[1].group ? '<h4>' + Catalog.groups[v.group] + '</h4>' : '') + '<button data-item="' + k + '"' + (shut(shelf, k) ? ' class="shut"' : '') + '><img src="' + picture(k) + '" alt="" loading="lazy">' + badge(k) + '<span>' + (shelf === 'people' ? person.name(k) : v.name) + '</span></button>').join('');
+      $('galleryList').className = shelf === 'people' ? 'faces' : ''; $('galleryList').innerHTML = Object.entries(list()).map(([k, v], i, all) => (v.group && v.group !== all[i - 1]?.[1].group ? '<h4>' + Catalog.groups[v.group] + '</h4>' : '') + '<button data-item="' + k + '"' + (shut(shelf, k) ? ' class="shut"' : '') + '><img src="' + picture(k) + '" alt="" loading="lazy" decoding="async">' + badge(k) + '<span>' + (shelf === 'people' ? person.name(k) : v.name.replace(/^PoolLab (?!Club)/, '')) + '</span></button>').join('');
       for (const b of $('galleryList').querySelectorAll('button')) b.onclick = () => look(b.dataset.item);
       const scene = Object.keys(peek).length; if (scene && was !== at) { peek = {}; redraw(true); }
       look(shelf === 'people' ? person.mine() : using(shelf), true);
     }
     // Take another thing off the shelf.
     function look(k, start = false) {
-      id = k; eye = start ? fresh() : {...fresh(), yaw: kindOf() === 'cue' ? 0 : eye.yaw}; touched = performance.now() - 1500;
+      id = k; eye = start ? fresh() : {...fresh(), yaw: kindOf() === 'cue' ? 0 : eye.yaw}; eye.roll = list()[k]?.face || 0; // the side with the head of the dragon first touched = performance.now() - 1500;
       for (const b of $('galleryList').children) b.classList.toggle('selected', b.dataset.item === id);
       $('galleryList').querySelector('.selected')?.scrollIntoView({block: 'nearest'});
       if (['table', 'arena', 'balls'].includes(shelf) && using(shelf) !== id) { peek = {[shelf]: id}; redraw(true); }
@@ -129,7 +129,10 @@
       return {state: kind === 'cue' ? none : kind === 'balls' ? spread : rack, moving: turning, opts: {dt, stage, shot: {angle: 0, power: 0, sx: 0, sy: 0, kind: 'play'}, gap: 10, cueShow: 0, armShow: 0, align: 1, people: kind === 'people' ? [{who: id, name: person.name(id), turn: true, aims: false, at: [500, 640, Math.PI / 2], look: {x: 520, y: 1400}, club: shelves.play[using('play')]}] : []}};
     }
     // The middle of the free part of the screen, left of the card.
-    const shiftOf = () => { const w = innerWidth || 1, a = $('galleryList').getBoundingClientRect().right, b = $('galleryCard').getBoundingClientRect().left; return -((a + b) / w - 1); };
+    // Measured when the card changes, not in every picture: asking makes the page lay itself out.
+    let shiftAt = '', shiftIs = 0;
+    const shiftOf = () => { const key = [id, innerWidth, innerHeight].join(); if (key !== shiftAt) { shiftAt = key; shiftIs = measure(); } return shiftIs; };
+    const measure = () => { const w = innerWidth || 1, a = $('galleryList').getBoundingClientRect().right, b = $('galleryCard').getBoundingClientRect().left; return -((a + b) / w - 1); };
     // The owner's list was changed while the game is running.
     Locks.changed(() => { if (open3d) { const k = id; stand(shelf); if (k in list()) look(k); } changed('list'); });
     return {earn, coins, shop, leave, view, badge(s, k) { const was = shelf; shelf = s; const b = badge(k); shelf = was; return b; }, shut, get showing() { return open3d; }, using, item, has, own,

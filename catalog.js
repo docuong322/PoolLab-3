@@ -1,7 +1,7 @@
 /* Everything that can be owned: cues, tables and arenas. The first entry of each
    list belongs to every player. Names of makers and events stand only here, so
    they can be changed in one place. */
-(() => {
+(part => { (globalThis.Parts ||= []).push(part); part(); })(() => {
   'use strict';
   /* Cues. tip: diameter in mm, as published by the makers. force and spin scale the
      blow. slip: how far a miscue on the red rim throws the ball; measured squirt of
@@ -12,6 +12,28 @@
       ngocmy: {name: 'Ngọc Mỹ', type: 'Cơ mộc', price: 0, tip: '13', force: 1, spin: 1, slip: 1,
         info: 'Gỗ phong Bắc Mỹ, khoảng 530 g. Cây cơ quen thuộc của các câu lạc bộ Việt Nam.',
         look: {...maple, joint: '#cfd2d6', wood: ['#54140f', '#3b0d0b', '#260706'], grain: '#a8442c44', points: ['#f3e3b4', '#e0b23f', '#3f86b4'], ring: '#e9e6dc', wrap: 'linen'}},
+      // PoolLab's own workshop: the house cue, and lines nobody else makes (figures: motif.js).
+      club: {name: 'PoolLab Club', type: 'Cơ câu lạc bộ PoolLab', price: 0, tip: '12,8', force: 1.01, spin: 1.01, slip: .9, own: 1,
+        info: 'Cơ của câu lạc bộ: gỗ mun, bốn mũi lông vàng, dấu bi 8 đội vương miện trên chuôi.',
+        look: {...maple, joint: '#d9b04a', wood: ['#1b1712', '#110e0b', '#080605'], grain: '#c98a4a2a', points: ['#e8c25a', '#f7efd8', '#8c1218'], ring: '#e3b850', wrap: 'linen'}},
+      longvan: {name: 'PoolLab Long Vân', type: 'Cơ độc quyền PoolLab', price: 3600, tip: '12,4', force: 1.04, spin: 1.05, slip: .56, own: 1, face: 5.1,
+        info: 'Rồng vàng cuộn quanh thân cơ, đuổi ngọc giữa mây. Sơn mài xanh đêm, ngọn cacbon.',
+        look: {...carbon, joint: '#d9b04a', wood: ['#10264a', '#0a1833', '#050c1c'], grain: '#4f7fc022', points: ['#e8c25a', '#c8321e'], ring: '#e3b850', wrap: 'none'}},
+      phuong: {name: 'PoolLab Phượng Hoàng', type: 'Cơ độc quyền PoolLab', price: 3600, tip: '12', force: 1.02, spin: 1.08, slip: .56, own: 1, face: 3.7,
+        info: 'Phượng xòe cánh ôm thân cơ, năm lông đuôi mắt công chạy tới chuôi. Sơn mài đỏ sẫm, ngọn cacbon nhỏ.',
+        look: {...carbon, joint: '#d9b04a', wood: ['#4a0a16', '#300610', '#170307'], grain: '#ff8a6a22', points: ['#f0b83e', '#12858c'], ring: '#f0c558', wrap: 'none'}},
+      dongson: {name: 'PoolLab Đông Sơn', type: 'Cơ độc quyền PoolLab', price: 2400, tip: '12,75', force: 1.03, spin: 1.02, slip: .7, own: 1,
+        info: 'Hoa văn trống đồng: mặt trời 14 cánh, chim Lạc, vòng tròn tiếp tuyến, răng cưa. Ngọn phong ghép.',
+        look: {...maple, joint: '#b98434', wood: ['#1c2620', '#121a16', '#080d0b'], grain: '#5fa77a22', points: ['#e2b566', '#3f7f66'], ring: '#e2b566', wrap: 'none'}},
+      sen: {name: 'PoolLab Sen Xà Cừ', type: 'Cơ độc quyền PoolLab', price: 2800, tip: '12,2', force: 1.0, spin: 1.08, slip: .62, own: 1,
+        info: 'Hoa sen khảm xà cừ trên sơn mài đen, rắc vỏ trứng và bụi vàng. Ngọn mảnh, êm tay.',
+        look: {...maple, joint: '#d9dde2', wood: ['#17100f', '#0e0909', '#060404'], grain: '#ffffff10', points: ['#f3e3ea', '#c99a3a'], ring: '#e6cf94', wrap: 'none'}},
+      vumon: {name: 'PoolLab Vũ Môn', type: 'Cơ độc quyền PoolLab', price: 2800, tip: '12,5', force: 1.03, spin: 1.04, slip: .62, own: 1,
+        info: 'Đàn cá chép ngược sóng, vượt Vũ Môn. Mép sóng viền bạc, ngọn cacbon.',
+        look: {...carbon, joint: '#d9dde2', wood: ['#0d2f5c', '#0a2348', '#061226'], grain: '#7fb1dc22', points: ['#e2501e', '#eef2f6'], ring: '#dfe5ec', wrap: 'none'}},
+      neon: {name: 'PoolLab Neon', type: 'Cơ độc quyền PoolLab', price: 2000, tip: '12,4', force: 1.05, spin: 1.02, slip: .58, own: 1,
+        info: 'Đường mạch sáng chạy trên vỏ cacbon dệt. Cứng, bi đi thẳng.',
+        look: {...carbon, joint: '#0d0d10', wood: ['#1a1c22', '#111318', '#08090c'], grain: '#22e6ff18', points: ['#22e6ff', '#ff3fb4'], ring: '#22e6ff', wrap: 'none'}},
       fury: {name: 'Fury', type: 'Cơ mộc', price: 250, tip: '12,75', force: 1.0, spin: 1.01, slip: 0.92,
         info: 'Dễ mua, dễ làm quen. Cây cơ cá nhân đầu tiên của nhiều người.',
         look: {...maple, joint: '#b9bdc4', wood: ['#23262e', '#181a20', '#0d0e12'], grain: '#ffffff0e', points: ['#c8ccd2', '#2f6fb3'], ring: '#c8ccd2', wrap: 'linen'}},
@@ -68,6 +90,9 @@
       clb: {name: 'Cơ phá câu lạc bộ', type: 'Cơ phá', price: 0, tip: '13', force: 1, spin: 1, slip: 1,
         info: 'Ngọn gỗ cứng, đầu tẩy cứng.',
         look: {...maple, joint: '#cfd2d6', wood: ['#111114', '#0d0d10', '#08080a'], grain: '#ffffff0c', points: ['#c9201c'], ring: '#c9201c', wrap: 'linen'}},
+      hoalong: {name: 'PoolLab Hỏa Long', type: 'Cơ phá độc quyền PoolLab', price: 2600, tip: '13', force: 1.08, spin: 1.06, slip: .74, own: 1, face: 5.1,
+        info: 'Rồng lửa trên sơn mài đen. Ngọn cacbon cứng, tẩy phenolic, sinh ra để phá bi.',
+        look: {...carbon, joint: '#c3221c', wood: ['#1d1010', '#120909', '#080404'], grain: '#ff5a2a18', points: ['#f2a02c', '#c3221c'], ring: '#f2a02c', wrap: 'none'}},
       breach: {name: 'Cuetec Breach', type: 'Cơ phá cacbon', price: 1400, tip: '13', force: 1.06, spin: 1.05, slip: 0.78,
         info: 'Ngọn cacbon cứng, tẩy phenolic, truyền lực thẳng.',
         look: {...carbon, joint: '#d5d8dc', wood: ['#e6e8ec', '#b9bdc4', '#5a606a'], grain: '#30343a22', points: ['#15161a', '#c9201c'], ring: '#15161a', wrap: 'sport'}},
@@ -85,6 +110,9 @@
       clb: {name: 'Cơ nhảy câu lạc bộ', type: 'Cơ nhảy', price: 0, tip: '14', force: 1, spin: 1, slip: 1,
         info: 'Ngắn và nhẹ, đầu tẩy cứng.',
         look: {...maple, joint: '#cfd2d6', wood: ['#17406e', '#12345b', '#0b2340'], grain: '#6fa8dc22', points: ['#e9eef2'], ring: '#c8ccd2', wrap: 'linen'}},
+      canhlac: {name: 'PoolLab Cánh Lạc', type: 'Cơ nhảy độc quyền PoolLab', price: 1800, tip: '14', force: 1.06, spin: 1.12, slip: .78, own: 1,
+        info: 'Chim Lạc bay trên nền đồng xanh. Ngắn, nhẹ, bật bi cao.',
+        look: {...carbon, joint: '#9fd8c8', wood: ['#0d3a38', '#092826', '#041413'], grain: '#5fe0d022', points: ['#d8f4e6', '#5fa79a'], ring: '#bfe8d8', wrap: 'none'}},
       airshooter: {name: 'Mezz Airshooter', type: 'Cơ nhảy', price: 700, tip: '14', force: 1.03, spin: 1.06, slip: 0.88,
         info: 'Nhẹ tay, bật bi đều ở cự ly gần.',
         look: {...maple, joint: '#c9ccd2', wood: ['#7d1218', '#560c11', '#2b0609'], grain: '#ff8a6a22', points: ['#f1efe8'], ring: '#d8dade', wrap: 'sport'}},
@@ -188,37 +216,38 @@
      league pro: level is fixed, club: chosen before the match.
      style, temper, likes: how the computer plays them (cpu.js), can be changed in the
      game. size: 1 is 1.72 m. lady: sits and stands with the knees together. Shape and
-     clothes: people/ID.js, made by tools/people. */
+     clothes: people/ID.js, made by tools/people. build and form: the figure and the way of
+     standing at the table, made up to suit each character (people.js, shaped and FORM). */
   const groups = {pro: 'Tuyển thủ', idol: 'Idol bi-a', house: 'Quán PoolLab', own: 'Tự do'};
   const people = {
-    dore: {name: 'Tuấn Doreamon', group: 'pro', league: 'pro', level: 'cn', style: 'even', temper: 'calm', likes: ['route'], size: 1.0, back: '#ffffff', cue: 'ignite', info: 'Lúc nào cũng có bảo bối trong túi. Đi bi chắc, ít khi vội.'},
-    star: {name: 'Hoàng Star', group: 'pro', league: 'pro', level: 'cn', style: 'even', temper: 'calm', likes: ['route', 'spin'], size: 1.0, back: '#ffffff', cue: 'revo', info: 'Ngôi sao của quán. Công thủ đều, điều bi gọn.'},
-    bap: {name: 'Kiên Bắp Rang', group: 'pro', league: 'pro', level: 'cn', style: 'even', temper: 'showy', likes: ['route', 'bank'], size: .99, back: '#ffffff', cue: 'z3', info: 'Đường bi nổ lách tách, cú khó cũng dám đánh.'},
-    bado: {name: 'Anh Ba Đô', group: 'pro', league: 'pro', level: 'cn', style: 'attack', temper: 'calm', likes: ['power'], size: .985, back: '#ffffff', cue: 'ignite', info: 'Vào bi nhanh, dứt khoát, đánh xong mới cười.'},
-    xiec: {name: 'Chú Tư Xiếc', group: 'pro', league: 'pro', level: 'cn', style: 'guard', temper: 'calm', likes: ['route', 'bank', 'hide'], size: .98, back: '#ffffff', cue: 'joss', info: 'Lớn tuổi nhất quán. A băng và giấu bi như làm xiếc.'},
-    jack: {name: 'Jack Búa Tạ', group: 'pro', league: 'pro', level: 'cn', style: 'attack', temper: 'calm', likes: ['power', 'jump'], size: 1.05, back: '#ffffff', cue: 'cynergy', info: 'Cú phá như búa tạ, bị che là nhảy.'},
-    leo: {name: 'Leo Băng Giá', group: 'pro', league: 'pro', level: 'cn', style: 'even', temper: 'careful', likes: ['spin'], size: 1.045, back: '#ffffff', cue: 'cynergy', info: 'Lạnh và chính xác. Bi khó mấy cũng tính ra đường.'},
-    kiet: {name: 'Kiệt Kín Kẽ', group: 'pro', league: 'pro', level: 'cn', style: 'guard', temper: 'careful', likes: ['hide'], size: 1.0, back: '#ffffff', cue: 'ignite', info: 'Đánh kỹ, thủ kín. Ít khi để hở một bi.'},
-    nang: {name: 'Chị Nắng', group: 'pro', league: 'pro', level: 'cn', style: 'attack', temper: 'calm', likes: ['power'], size: .945, hand: .88, lady: true, back: '#ffffff', cue: 'z3', info: 'Vào bi dứt khoát, thắng thua gì cũng vui.'},
-    keo: {name: 'Kẹo Dừa', group: 'pro', league: 'pro', level: 'cn', style: 'guard', temper: 'careful', likes: ['hide'], size: .935, hand: .87, lady: true, back: '#ffffff', cue: 'cynergy', info: 'Bình tĩnh, chắc từng bi, bám dai như kẹo.'},
-    may: {name: 'Mây Lãng Tử', group: 'idol', league: 'pro', level: 'a', style: 'attack', temper: 'showy', likes: ['route', 'spin'], size: 1.01, back: '#ffffff', cue: 'z3', info: 'Tóc dài, áo đen. Thích đi đường đẹp cho người xem.'},
-    soc: {name: 'Sóc Nhảy', group: 'idol', league: 'pro', level: 'b', style: 'even', temper: 'hasty', likes: ['jump'], size: .945, hand: .95, back: '#ffffff', cue: 'p314', info: 'Nhỏ tuổi mà gan. Đánh nhanh, bị che là nhảy.'},
-    phao: {name: 'Pháo Đại', group: 'idol', league: 'pro', level: 'c', style: 'attack', temper: 'hasty', likes: ['power'], size: 1.0, back: '#ffffff', cue: 'z3', info: 'Thích sút mạnh, vào là đánh.'},
-    ho: {name: 'Hổ Giấy', group: 'idol', league: 'pro', level: 'c', style: 'attack', temper: 'showy', likes: ['bank', 'combo'], size: 1.0, back: '#ffffff', cue: 'joss', info: 'Nhìn dữ mà hiền. Mê cân băng và cộng bi.'},
-    kem: {name: 'Kem Dâu', group: 'idol', league: 'pro', level: 'd', style: 'even', temper: 'careful', likes: ['spin'], size: .94, hand: .87, lady: true, back: '#ffffff', cue: 'cynergy', info: 'Ngắm kỹ, đánh nhẹ.'},
-    swan: {name: 'Thiên Nga', group: 'idol', league: 'pro', level: 'd', style: 'attack', temper: 'showy', likes: ['route'], size: .905, hand: .86, lady: true, back: '#ffffff', cue: 'p314', info: 'Dáng ra cơ đẹp, thích bi khó.'},
-    trang: {name: 'Trăng Khuyết', group: 'idol', league: 'pro', level: 'd', style: 'guard', temper: 'calm', likes: ['hide'], size: .95, hand: .87, lady: true, back: '#ffffff', cue: 'cynergy', info: 'Đánh chắc, hay giấu bi cái.'},
-    bong: {name: 'Gấu Bông', group: 'idol', league: 'pro', level: 'f', style: 'even', temper: 'calm', likes: ['route'], size: .93, hand: .87, lady: true, back: '#ffffff', cue: 'p314', info: 'Đang tập, chơi vui là chính.'},
-    phong: {name: 'Phong Lốc', group: 'house', league: 'pro', level: 'cn', style: 'attack', temper: 'showy', likes: ['power'], size: 1.02, back: '#ffffff', cue: 'ignite', info: 'Sút như gió, thấy khe là đánh. Ít khi chịu thủ.'},
-    khai: {name: 'Khải Thước', group: 'house', league: 'pro', level: 'cn', style: 'even', temper: 'careful', likes: ['hide'], size: 1.035, back: '#16356e', cue: 'revo', info: 'Tính bi như kẻ thước. Bi chắc thì vào, khó thì giấu.'},
-    lam: {name: 'Lam Sương', group: 'house', league: 'pro', level: 'a', style: 'guard', temper: 'careful', likes: ['hide'], size: .955, hand: .9, lady: true, back: '#1c4f8f', cue: 'cynergy', info: 'Kiên nhẫn, thủ rất kín. Chờ bạn lỗi rồi dọn bàn.'},
-    long: {name: 'Long Sấm', group: 'house', league: 'pro', level: 'a', style: 'attack', temper: 'showy', likes: ['bank', 'jump'], size: 1.0, back: '#f0d78a', cue: 'z3', info: 'Lực lớn, thích cú cân và cú nhảy.'},
-    dang: {name: 'Đăng Nhím', group: 'house', league: 'pro', level: 'b', style: 'even', temper: 'hasty', likes: [], size: .985, back: '#ffffff', cue: 'p314', info: 'Đánh nhanh, chắc bi gần, điều bi gọn.'},
-    vy: {name: 'Vy Chớp', group: 'house', league: 'pro', level: 'b', style: 'attack', temper: 'hasty', likes: ['bank'], size: .94, hand: .9, lady: true, back: '#ffffff', cue: 'cynergy', info: 'Ra cơ dứt khoát, mê cú băng.'},
-    my: {name: 'My Mèo', group: 'house', league: 'pro', level: 'c', style: 'guard', temper: 'calm', likes: ['spin'], size: .93, hand: .88, lady: true, back: '#ffe2ee', cue: 'p314', info: 'Khéo giấu bi cái, đánh nhẹ tay.'},
-    son: {name: 'Sơn Kính', group: 'house', league: 'club', level: 'd', style: 'even', temper: 'calm', likes: [], size: 1.0, info: 'Tan làm là ghé quán. Đánh đều tay.'},
-    dung: {name: 'Dũng Râu', group: 'house', league: 'club', level: 'e', style: 'guard', temper: 'careful', likes: ['hide'], size: 1.01, info: 'Chủ quán cũ, đánh chậm mà chắc.'},
-    bao: {name: 'Bảo Béo', group: 'house', league: 'club', level: 'f', style: 'attack', temper: 'showy', likes: ['power'], size: 1.02, hand: 1.06, info: 'Vui tính, thích sút mạnh.'},
+    dore: {name: 'Tuấn Doreamon', group: 'pro', league: 'pro', level: 'cn', style: 'even', temper: 'calm', likes: ['route'], size: 1.0, build: {legs: -9, sh: 1, chest: 1.05, waist: 1.12, hips: 1.05, arm: 1.06, thigh: 1.07}, form: {turn: 0.5, el: 0.12, up: 66, front: [38, -14], rear: [-30, 0], toe: 0.55}, back: '#ffffff', cue: 'ignite', info: 'Lúc nào cũng có bảo bối trong túi. Đi bi chắc, ít khi vội.'},
+    star: {name: 'Hoàng Star', group: 'pro', league: 'pro', level: 'cn', style: 'even', temper: 'calm', likes: ['route', 'spin'], size: 1.0, build: {legs: 5, sh: 5, chest: 1.04, waist: 0.94, arm: 1.04}, form: {turn: 0.42, el: -0.02, up: 47, front: [78, -30], rear: [-64, 8], toe: 0.6}, back: '#ffffff', cue: 'revo', info: 'Ngôi sao của quán. Công thủ đều, điều bi gọn.'},
+    bap: {name: 'Kiên Bắp Rang', group: 'pro', league: 'pro', level: 'cn', style: 'even', temper: 'showy', likes: ['route', 'bank'], size: .99, build: {legs: 2, sh: -3, chest: 0.95, waist: 0.95, arm: 0.93, thigh: 0.95}, form: {turn: 0.86, el: 0.14, up: 62, front: [72, -18], rear: [-60, -2], toe: 1.05}, back: '#ffffff', cue: 'z3', info: 'Đường bi nổ lách tách, cú khó cũng dám đánh.'},
+    bado: {name: 'Anh Ba Đô', group: 'pro', league: 'pro', level: 'cn', style: 'attack', temper: 'calm', likes: ['power'], size: .985, build: {legs: -4, sh: 6, chest: 1.09, waist: 1.04, arm: 1.12, thigh: 1.06}, form: {turn: 0.55, el: 0.1, up: 60, front: [66, -52], rear: [-58, 30], toe: 0.95}, back: '#ffffff', cue: 'ignite', info: 'Vào bi nhanh, dứt khoát, đánh xong mới cười.'},
+    xiec: {name: 'Chú Tư Xiếc', group: 'pro', league: 'pro', level: 'cn', style: 'guard', temper: 'calm', likes: ['route', 'bank', 'hide'], size: .98, build: {legs: -8, sh: -4, chest: 0.96, waist: 1.12, hips: 0.98, arm: 0.9, thigh: 0.92}, form: {turn: 0.58, el: 0.4, up: 104, front: [46, -22], rear: [-40, 4], toe: 0.8}, back: '#ffffff', cue: 'dongson', info: 'Lớn tuổi nhất quán. A băng và giấu bi như làm xiếc.'},
+    jack: {name: 'Jack Búa Tạ', group: 'pro', league: 'pro', level: 'cn', style: 'attack', temper: 'calm', likes: ['power', 'jump'], size: 1.05, build: {legs: 4, sh: 11, chest: 1.14, waist: 1.06, hips: 1.04, arm: 1.22, thigh: 1.14}, form: {turn: 0.55, el: 0.16, up: 70, front: [66, -52], rear: [-58, 30], toe: 0.95}, back: '#ffffff', cue: 'cynergy', info: 'Cú phá như búa tạ, bị che là nhảy.'},
+    leo: {name: 'Leo Băng Giá', group: 'pro', league: 'pro', level: 'cn', style: 'even', temper: 'careful', likes: ['spin'], size: 1.045, build: {legs: 12, sh: 1, chest: 0.95, waist: 0.92, arm: 0.92, thigh: 0.92}, form: {turn: 0.3, el: 0.02, up: 46, front: [22, -34], rear: [-26, 18], toe: 0.24}, back: '#ffffff', cue: 'cynergy', info: 'Lạnh và chính xác. Bi khó mấy cũng tính ra đường.'},
+    kiet: {name: 'Kiệt Kín Kẽ', group: 'pro', league: 'pro', level: 'cn', style: 'guard', temper: 'careful', likes: ['hide'], size: 1.0, build: {legs: -2, sh: -1, chest: 0.98, waist: 1, arm: 0.97}, form: {turn: 0.3, el: 0.08, up: 52, front: [22, -34], rear: [-26, 18], toe: 0.24}, back: '#ffffff', cue: 'ignite', info: 'Đánh kỹ, thủ kín. Ít khi để hở một bi.'},
+    nang: {name: 'Chị Nắng', group: 'pro', league: 'pro', level: 'cn', style: 'attack', temper: 'calm', likes: ['power'], size: .945, build: {legs: 7, sh: 1, chest: 1.02, waist: 0.96, hips: 1.03, thigh: 1.02}, form: {turn: 0.42, el: -0.02, up: 47, front: [78, -30], rear: [-64, 8], toe: 0.6}, hand: .88, lady: true, back: '#ffffff', cue: 'phuong', info: 'Vào bi dứt khoát, thắng thua gì cũng vui.'},
+    keo: {name: 'Kẹo Dừa', group: 'pro', league: 'pro', level: 'cn', style: 'guard', temper: 'careful', likes: ['hide'], size: .935, build: {legs: -4, sh: -1, chest: 1, waist: 1.02, hips: 1.04}, form: {turn: 0.5, el: 0.16, up: 66, front: [38, -14], rear: [-30, 0], toe: 0.55}, hand: .87, lady: true, back: '#ffffff', cue: 'cynergy', info: 'Bình tĩnh, chắc từng bi, bám dai như kẹo.'},
+    may: {name: 'Mây Lãng Tử', group: 'idol', league: 'pro', level: 'a', style: 'attack', temper: 'showy', likes: ['route', 'spin'], size: 1.01, build: {legs: 13, sh: -2, chest: 0.92, waist: 0.88, arm: 0.88, thigh: 0.88}, form: {turn: 0.42, el: -0.05, up: 45, front: [78, -30], rear: [-64, 8], toe: 0.6}, back: '#ffffff', cue: 'vumon', info: 'Tóc dài, áo đen. Thích đi đường đẹp cho người xem.'},
+    soc: {name: 'Sóc Nhảy', group: 'idol', league: 'pro', level: 'b', style: 'even', temper: 'hasty', likes: ['jump'], size: .945, build: {legs: -6, sh: -5, chest: 0.92, waist: 0.9, arm: 0.88, thigh: 0.9}, form: {turn: 0.5, el: 0.06, up: 52, front: [38, -14], rear: [-30, 0], toe: 0.55}, hand: .95, back: '#ffffff', cue: 'p314', info: 'Nhỏ tuổi mà gan. Đánh nhanh, bị che là nhảy.'},
+    phao: {name: 'Pháo Đại', group: 'idol', league: 'pro', level: 'c', style: 'attack', temper: 'hasty', likes: ['power'], size: 1.0, build: {legs: 0, sh: 8, chest: 1.1, waist: 1.02, arm: 1.16, thigh: 1.1}, form: {turn: 0.55, el: 0.1, up: 60, front: [66, -52], rear: [-58, 30], toe: 0.95}, back: '#ffffff', cue: 'z3', info: 'Thích sút mạnh, vào là đánh.'},
+    ho: {name: 'Hổ Giấy', group: 'idol', league: 'pro', level: 'c', style: 'attack', temper: 'showy', likes: ['bank', 'combo'], size: 1.0, build: {legs: -5, sh: 9, chest: 1.12, waist: 1.12, hips: 1.04, arm: 1.18, thigh: 1.1}, form: {turn: 0.58, el: 0.3, up: 88, front: [46, -22], rear: [-40, 4], toe: 0.8}, back: '#ffffff', cue: 'joss', info: 'Nhìn dữ mà hiền. Mê cân băng và cộng bi.'},
+    kem: {name: 'Kem Dâu', group: 'idol', league: 'pro', level: 'd', style: 'even', temper: 'careful', likes: ['spin'], size: .94, build: {legs: 4, sh: -2, chest: 0.97, waist: 0.94, hips: 0.98, thigh: 0.96}, form: {turn: 0.5, el: 0.1, up: 54, front: [38, -14], rear: [-30, 0], toe: 0.55}, hand: .87, lady: true, back: '#ffffff', cue: 'cynergy', info: 'Ngắm kỹ, đánh nhẹ.'},
+    swan: {name: 'Thiên Nga', group: 'idol', league: 'pro', level: 'd', style: 'attack', temper: 'showy', likes: ['route'], size: .905, build: {legs: 11, sh: -1, chest: 0.98, waist: 0.9, hips: 1.02, arm: 0.94, thigh: 0.95}, form: {turn: 0.42, el: -0.02, up: 47, front: [88, -22], rear: [-64, 8], toe: 0.6}, hand: .86, lady: true, back: '#ffffff', cue: 'sen', info: 'Dáng ra cơ đẹp, thích bi khó.'},
+    trang: {name: 'Trăng Khuyết', group: 'idol', league: 'pro', level: 'd', style: 'guard', temper: 'calm', likes: ['hide'], size: .95, build: {legs: 2, sh: 0, chest: 1, waist: 0.98, hips: 1.06, thigh: 1.05}, form: {turn: 0.3, el: 0.02, up: 46, front: [22, -34], rear: [-26, 18], toe: 0.24}, hand: .87, lady: true, back: '#ffffff', cue: 'cynergy', info: 'Đánh chắc, hay giấu bi cái.'},
+    bong: {name: 'Gấu Bông', group: 'idol', league: 'pro', level: 'f', style: 'even', temper: 'calm', likes: ['route'], size: .93, build: {legs: -7, sh: 1, chest: 1.04, waist: 1.1, hips: 1.08, arm: 1.06, thigh: 1.1}, form: {turn: 0.58, el: 0.28, up: 84, front: [46, -22], rear: [-40, 4], toe: 0.8}, hand: .87, lady: true, back: '#ffffff', cue: 'p314', info: 'Đang tập, chơi vui là chính.'},
+    phong: {name: 'Phong Lốc', group: 'house', league: 'pro', level: 'cn', style: 'attack', temper: 'showy', likes: ['power'], size: 1.02, build: {legs: 8, sh: 7, chest: 1.05, waist: 0.93, arm: 1.08, thigh: 1.02}, form: {turn: 0.55, el: 0.04, up: 50, front: [66, -52], rear: [-58, 30], toe: 0.95}, back: '#ffffff', cue: 'neon', info: 'Sút như gió, thấy khe là đánh. Ít khi chịu thủ.'},
+    khai: {name: 'Khải Thước', group: 'house', league: 'pro', level: 'cn', style: 'even', temper: 'careful', likes: ['hide'], size: 1.035, build: {legs: 9, sh: -2, chest: 0.94, waist: 0.93, arm: 0.9, thigh: 0.92}, form: {turn: 0.36, el: 0.02, up: 46, front: [22, -34], rear: [-26, 18], toe: 0.24}, back: '#16356e', cue: 'revo', info: 'Tính bi như kẻ thước. Bi chắc thì vào, khó thì giấu.'},
+    lam: {name: 'Lam Sương', group: 'house', league: 'pro', level: 'a', style: 'guard', temper: 'careful', likes: ['hide'], size: .955, build: {legs: 5, sh: 0, chest: 0.97, waist: 0.93, hips: 0.98}, form: {turn: 0.3, el: 0.02, up: 46, front: [22, -34], rear: [-26, 18], toe: 0.24}, hand: .9, lady: true, back: '#1c4f8f', cue: 'cynergy', info: 'Kiên nhẫn, thủ rất kín. Chờ bạn lỗi rồi dọn bàn.'},
+    long: {name: 'Long Sấm', group: 'house', league: 'pro', level: 'a', style: 'attack', temper: 'showy', likes: ['bank', 'jump'], size: 1.0, build: {legs: 1, sh: 8, chest: 1.1, waist: 0.98, arm: 1.15, thigh: 1.08}, form: {turn: 0.86, el: 0.14, up: 62, front: [72, -18], rear: [-60, -2], toe: 1.05}, back: '#f0d78a', cue: 'longvan', info: 'Lực lớn, thích cú cân và cú nhảy.'},
+    dang: {name: 'Đăng Nhím', group: 'house', league: 'pro', level: 'b', style: 'even', temper: 'hasty', likes: [], size: .985, build: {legs: -3, sh: -2, chest: 0.96, waist: 0.95, arm: 0.95}, form: {turn: 0.62, el: 0.16, up: 66, front: [38, -14], rear: [-30, 0], toe: 0.55}, back: '#ffffff', cue: 'p314', info: 'Đánh nhanh, chắc bi gần, điều bi gọn.'},
+    vy: {name: 'Vy Chớp', group: 'house', league: 'pro', level: 'b', style: 'attack', temper: 'hasty', likes: ['bank'], size: .94, build: {legs: 3, sh: 2, chest: 1.02, waist: 0.95, arm: 1.03, thigh: 1}, form: {turn: 0.86, el: 0.05, up: 52, front: [72, -18], rear: [-60, -2], toe: 1.05}, hand: .9, lady: true, back: '#ffffff', cue: 'cynergy', info: 'Ra cơ dứt khoát, mê cú băng.'},
+    my: {name: 'My Mèo', group: 'house', league: 'pro', level: 'c', style: 'guard', temper: 'calm', likes: ['spin'], size: .93, build: {legs: -2, sh: -2, chest: 0.98, waist: 0.95, hips: 1.03}, form: {turn: 0.5, el: 0.2, up: 74, front: [38, -14], rear: [-30, 0], toe: 0.55}, hand: .88, lady: true, back: '#ffe2ee', cue: 'p314', info: 'Khéo giấu bi cái, đánh nhẹ tay.'},
+    son: {name: 'Sơn Kính', group: 'house', league: 'club', level: 'd', style: 'even', temper: 'calm', likes: [], size: 1.0, build: {legs: 0, sh: -1, waist: 1.05, arm: 0.98}, info: 'Tan làm là ghé quán. Đánh đều tay.'},
+    dung: {name: 'Dũng Râu', group: 'house', league: 'club', level: 'e', style: 'guard', temper: 'careful', likes: ['hide'], size: 1.01, build: {legs: -6, sh: 5, chest: 1.08, waist: 1.16, hips: 1.04, arm: 1.1, thigh: 1.04}, form: {turn: 0.58, el: 0.4, up: 104, front: [46, -22], rear: [-40, 4], toe: 0.8}, info: 'Chủ quán cũ, đánh chậm mà chắc.'},
+    bao: {name: 'Bảo Béo', group: 'house', league: 'club', level: 'f', style: 'attack', temper: 'showy', likes: ['power'], size: 1.02, build: {legs: -6, sh: 4, chest: 1.04, waist: 1.08, arm: 1.05}, form: {turn: 0.72, el: 0.34, up: 96, front: [46, -22], rear: [-40, 4], toe: 0.8}, hand: 1.06, info: 'Vui tính, thích sút mạnh.'},
     ti: {name: 'Tí Còi', group: 'house', league: 'club', level: 'h', style: 'attack', temper: 'hasty', likes: ['power'], size: .975, info: 'Mới tập chơi, gặp bi nào sút bi đó.'},
     toi: {name: 'Bạn', group: 'own', league: 'club', level: 'e', style: 'even', temper: 'calm', likes: [], size: 1.02, back: '#ffffff', info: 'Nhân vật của bạn: tóc vuốt ngược, đeo kính.'},
     cole: {name: 'Tèo Cờ Lê', group: 'own', league: 'club', level: 'e', style: 'even', temper: 'calm', likes: ['spin'], size: 1.0, back: '#d9d3c2', info: 'Tan ca ở xưởng là ghé quán, chưa kịp thay đồ bảo hộ.'},
@@ -236,4 +265,4 @@
     // Shelves of the shop.
     shelves: {play: cues.play, break: cues.break, jump: cues.jump, table: tables, balls, arena: arenas},
     first: shelf => Object.keys(globalThis.Catalog.shelves[shelf])[0]};
-})();
+});

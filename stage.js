@@ -29,13 +29,15 @@
       g.computeVertexNormals(); const pin = new T.Mesh(g, half[0].material.clone()); const c = document.createElement('canvas'), d = c.getContext('2d'); c.width = c.height = 4; d.fillStyle = '#d9b566'; d.fillRect(0, 0, 4, 4); const e = document.createElement('canvas'), f = e.getContext('2d'); e.width = e.height = 4; f.fillStyle = 'rgb(235,60,0)'; f.fillRect(0, 0, 4, 4);
       const map = new T.CanvasTexture(c), strip = new T.CanvasTexture(e); map.colorSpace = T.SRGBColorSpace; pin.material.uniforms = {...half[0].material.uniforms, map: {value: map}, strip: {value: strip}}; half.push(pin); group.add(pin);
     }
-    const now = {yaw: 0, pitch: 0, far: 0, roll: 0, slide: 0}; let shown = '';
+    const now = {yaw: 0, pitch: 0, far: 0, roll: 0, slide: 0}; let shown = '', worn = '';
     // s: {kind, item, id, yaw, pitch, zoom, roll, slide, shift, idle, cam}. Returns true while it still moves.
     function update(s, cam, dt) {
       const v = views[s.kind], sig = s.kind + ':' + s.id, first = !shown.startsWith(s.kind + ':'); let busy = false;
       if (s.kind === 'cue') {
         if (!half.length) build();
-        if (sig !== shown) { for (const m of half.slice(0, 2)) gear.wear(m.material, s.item); const long = s.long || 1; for (const m of half.slice(0, 2)) m.scale.set(1, long, 1); }
+        // The cue before stays in the case until the next one is painted.
+        if (sig !== worn && (CueArt.skin(T, s.item).ready || !worn)) { worn = sig; for (const m of half.slice(0, 2)) { gear.wear(m.material, s.item); m.scale.set(1, s.long || 1, 1); } }
+        if (sig !== worn) busy = true;
       }
       group.visible = s.kind === 'cue'; if (sig !== shown) busy = true; shown = sig;
       const goal = {yaw: v.yaw + s.yaw, pitch: clamp(v.pitch + s.pitch, v.low, v.high), far: clamp(v.far / s.zoom, v.min, v.max), roll: s.roll, slide: s.slide};
@@ -50,7 +52,7 @@
       cam.fov = v.fov; cam.updateProjectionMatrix(); cam.projectionMatrix.elements[8] = s.shift || 0; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.updateMatrixWorld();
       return busy;
     }
-    return {update, hide() { group.visible = false; shown = ''; }, limits: views};
+    return {update, make() { if (!half.length) build(); }, hide() { group.visible = false; shown = ''; }, limits: views};
   };
   globalThis.createStage.views = views;
 })();

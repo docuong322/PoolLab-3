@@ -1,5 +1,5 @@
 /* Compact house rules. State is JSON-serializable so a shot can be undone. */
-(() => {
+(part => { (globalThis.Parts ||= []).push(part); part(); })(() => {
   'use strict';
   const poolRule = 'Sau khi chạm đúng bi, phải có bi vào lỗ hoặc chạm băng. Khi phá, nếu không có bi vào lỗ, ít nhất 4 bi mục tiêu phải chạm băng.';
   const foulRule = 'Chạm sai bi, không đủ băng hoặc làm rơi bi cái là lỗi. Người đánh tiếp được đặt lại bi cái trên bàn.';
@@ -311,4 +311,4 @@
     return t;
   }
   globalThis.Rules = {start, rack, finish, pass, giveBack, concede, revive, legalIds, info};
-})();
+});

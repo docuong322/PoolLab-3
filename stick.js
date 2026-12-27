@@ -1,5 +1,5 @@
 /* Geometry of the cue. Coordinates are XZ on the cloth, Y points up. */
-(() => {
+(part => { (globalThis.Parts ||= []).push(part); part(); })(() => {
   'use strict';
   const length = 564, joint = 138;
   // The jump cue is short and held steeply. While the player still takes aim
@@ -20,9 +20,9 @@
      far: how far in the ball lies for somebody who may also stand at the side of the shot. */
   function range(cue, angle, kind = 'jump') {
     const k = kinds[kind] || kinds.play, near = Math.min(cue.x, 1000 - cue.x, cue.y, 500 - cue.y);
-    const far = Math.min(behind(cue, angle).edge, near * 1.35), rest = far > 235;
-    if (!k.el) return {far, rest: far > 300, least: 0, most: 0};
-    const top = rest ? 34 : far <= 100 ? k.most : k.most - (k.most - 42) * (far - 100) / 135;
+    const far = Math.min(behind(cue, angle).edge, near * 1.35), rest = far > 300;
+    if (!k.el) return {far, rest, least: 0, most: 0};
+    const top = rest ? 38 : far <= 130 ? k.most : k.most - (k.most - 45) * (far - 130) / 170;
     return {far, rest, least: k.least, most: Math.max(k.least + 2, Math.round(top))};
   }
   // The slope of a shot in radians, 0 for a level stroke.
@@ -75,4 +75,4 @@
       slope, edge, wood, side, ax, az, base, reach: Math.max(0, Math.min(length, edge - d))};
   }
   globalThis.PoolStick = {length, joint, radius, kinds, pose, lowest, range, steep};
-})();
+});

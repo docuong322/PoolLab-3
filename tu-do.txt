@@ -47,6 +47,13 @@ Than hồng = khóa
 
 [Cơ đánh]
 Ngọc Mỹ = mở
+PoolLab Club = mở
+PoolLab Neon = 2000
+PoolLab Đông Sơn = 2400
+PoolLab Sen Xà Cừ = khóa
+PoolLab Vũ Môn = khóa
+PoolLab Long Vân = khóa
+PoolLab Phượng Hoàng = khóa
 Fury = 250
 O'Min = 400
 Peri = 450
@@ -67,6 +74,7 @@ Predator REVO = khóa
 
 [Cơ phá]
 Cơ phá câu lạc bộ = mở
+PoolLab Hỏa Long = khóa
 Peri Break = 600
 Cuetec Breach = khóa
 Mezz Power Break 2 = khóa
@@ -74,6 +82,7 @@ Predator BK Rush = khóa
 
 [Cơ nhảy]
 Cơ nhảy câu lạc bộ = mở
+PoolLab Cánh Lạc = 1800
 Mezz Airshooter = 700
 Cuetec Propel = khóa
 Predator Air Rush = khóa

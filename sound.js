@@ -1,7 +1,7 @@
 /* Sounds are computed from how the bodies touch: a contact force of realistic
    length, the ringing of what was hit, and the room around the table. Every
    sound is rendered once into short buffers; playing one costs next to nothing. */
-(() => {
+(part => { globalThis.SoundPart = part; part(); })(() => {
   'use strict';
   const TAU = 2 * Math.PI;
   // Pressure sent out by a ball that is jerked for tau seconds. A sphere of this
@@ -176,18 +176,17 @@
     return sides;
   }
 
-  // The samples and the room at one rate, made once.
-  const stock = {};
-  function samples(sr) {
-    if (stock[sr]) return stock[sr];
-    const buffer = list => { const b = new AudioBuffer({length: list[0].length, numberOfChannels: list.length, sampleRate: sr}); list.forEach((d, i) => b.copyToChannel(d, i)); return b; };
-    const bank = {};
-    for (const [name, layers] of Object.entries(render(sr))) bank[name] = layers.map(takes => takes.map(d => buffer([d])));
-    return stock[sr] = {bank, hall: buffer(room(sr))};
-  }
+  /* The samples are made once, before the first touch, by a worker; players of another rate
+     stretch them by themselves. Only the room has to have the rate of the speaker. */
+  const RATE = 48000, rooms = {}; let bank = null, asked = null;
+  const buffer = (list, sr) => { const b = new AudioBuffer({length: list[0].length, numberOfChannels: list.length, sampleRate: sr}); list.forEach((d, i) => b.copyToChannel(d, i)); return b; };
+  const fill = raw => { if (bank) return; bank = {}; for (const [name, layers] of Object.entries(raw)) bank[name] = layers.map(takes => takes.map(d => buffer([d], RATE))); };
+  const ready = () => asked ||= Helper(() => [SoundPart], sr => { const raw = SoundArt.render(sr); return [raw, Object.values(raw).flat(2).map(d => d.buffer)]; }).ask(RATE).then(fill, () => fill(render(RATE)));
+  globalThis.SoundArt = {render};
   // Limiter, dry and wet way on any context: the speaker's or that of a film.
   function desk(ctx) {
-    const {bank, hall: echo} = samples(ctx.sampleRate), limit = ctx.createDynamicsCompressor();
+    if (!bank) fill(render(RATE));
+    const sr = ctx.sampleRate, echo = rooms[sr] ||= buffer(room(sr), sr), limit = ctx.createDynamicsCompressor();
     limit.threshold.value = -7; limit.knee.value = 4; limit.ratio.value = 18; limit.attack.value = .001; limit.release.value = .09;
     limit.connect(ctx.destination);
     const dry = ctx.createGain(); dry.gain.value = .74; dry.connect(limit);
@@ -205,12 +204,13 @@
   }
 
   globalThis.createSound = enabled => {
+    setTimeout(ready, 1200);
     let ctx, strike, recent = [], tape = null;
     return {
       unlock() {
         if (!enabled()) return;
         try {
-          if (!ctx) { ctx = new AudioContext({latencyHint: 'interactive'}); strike = desk(ctx); }
+          if (!ctx) { const c = ctx = new AudioContext({latencyHint: 'interactive'}); ready().then(() => { if (ctx === c) strike = desk(c); }); }
           if (ctx.state !== 'running') ctx.resume().catch(() => {});
         } catch { ctx = null; }
       },
@@ -246,4 +246,4 @@
   };
   globalThis.createSound.render = render;
   globalThis.createSound.room = room;
-})();
+});

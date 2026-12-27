@@ -16,8 +16,7 @@
     s.onerror = () => { delete waiting[name]; fail(new Error('room ' + name)); };
     document.head.append(s);
   });
-  const picture = data => new Promise((done, fail) => { const i = new Image(); i.onload = () => done(i); i.onerror = fail; i.src = 'data:image/webp;base64,' + data; });
-  const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
+  const {bytes, picture} = Load;
 
   const vertex = `
     attribute vec2 wrap, chart; varying vec2 u, l; varying vec3 n, p; uniform float um;
@@ -74,7 +73,8 @@
       #include <colorspace_fragment>
     }`;
 
-  globalThis.createRoom = (T, kit, scene, place, changed) => {
+  // settle and ripe: see people.js. The room comes into sight as a whole, when all of it is ready.
+  globalThis.createRoom = (T, kit, scene, place, changed, {settle, ripe} = {}) => {
     const root = new T.Group();
     root.name = 'Room'; root.position.set(500, 0, 250);
     scene.add(root);
@@ -85,7 +85,7 @@
       const t = new T.Texture(image);
       t.flipY = false; t.colorSpace = plain ? T.NoColorSpace : T.SRGBColorSpace;
       if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping;
-      t.anisotropy = aniso; t.needsUpdate = true; textures.push(t);
+      t.anisotropy = aniso; t.needsUpdate = true; t.userData.keep = true; textures.push(t); t.onUpdate = () => { image.close?.(); t.onUpdate = null; };
       return t;
     };
     const wait = load(place.room).then(async data => {
@@ -93,14 +93,15 @@
       const shape = data.base ? (await load(data.base)).parts : [];
       const names = [...data.shared, ...(data.sky ? ['sea0', 'sea1'] : [])];
       const shared = await Promise.all(names.map(n => load('t-' + n))), maps = {};
-      const [light, probe] = await Promise.all([picture(data.light), picture(data.probe)]);
-      await Promise.all([...names.map(async (n, i) => { maps[n] = await picture(shared[i].webp); }), ...Object.entries(data.tex).map(async ([n, v]) => { maps[n] = await picture(v); })]);
+      const light = await picture(data.light), probe = await picture(data.probe);
+      for (const [n, v] of [...names.map((n, i) => [n, shared[i].webp]), ...Object.entries(data.tex)]) { if (gone) return; maps[n] = await picture(v); }
       if (gone) return;
       const lit = texture(light, {repeat: false, plain: true, aniso: 2}), mirror = texture(probe, {plain: true, aniso: 1});
       lit.generateMipmaps = false; lit.minFilter = T.LinearFilter; // charts must not run into each other
-      air = {probe: mirror, range: data.range, power: place.power, sky: place.sky};
-      const drawn = {}, size = bounds.value.set(0, 0, 0);
+      const light1 = {probe: mirror, range: data.range, power: place.power, sky: place.sky};
+      const drawn = {}, size = bounds.value.set(0, 0, 0), made = [], step = Load.bites(4);
       for (const p of data.parts.map((p, i) => ({...shape[i], ...p}))) {
+        await step(); if (gone) return;
         const g = new T.BufferGeometry();
         g.setAttribute('position', new T.BufferAttribute(new Int16Array(bytes(p.p)), 3));
         g.setAttribute('normal', new T.BufferAttribute(new Int8Array(bytes(p.nr)), 3, true));
@@ -109,12 +110,12 @@
         // Whatever hangs above the table and higher than its lamps comes last, so that the
         // view from the ceiling can leave it out.
         const all = p.wide ? new Uint32Array(bytes(p.i)) : new Uint16Array(bytes(p.i)), y = g.attributes.position.array;
-        const low = [], high = [];
+        const low = [], high = []; await step(); if (gone) return;
         for (let i = 0; i < y.length; i += 3) { size.x = Math.max(size.x, Math.abs(y[i]) / 4); size.y = Math.max(size.y, y[i + 1] / 4); size.z = Math.max(size.z, Math.abs(y[i + 2]) / 4); }
-        for (let i = 0; i < all.length; i += 3)
-          {
-          const t = [all[i] * 3, all[i + 1] * 3, all[i + 2] * 3], span = (k, r) => Math.max(...t.map(q => y[q + k])) > -r * 4 && Math.min(...t.map(q => y[q + k])) < r * 4;
-          (t.every(q => y[q + 1] > 260 * 4) && span(0, 1100) && span(2, 850) ? high : low).push(all[i], all[i + 1], all[i + 2]);
+        for (let i = 0; i < all.length; i += 3) {
+          const a = all[i] * 3, b = all[i + 1] * 3, c = all[i + 2] * 3;
+          const up = y[a + 1] > 1040 && y[b + 1] > 1040 && y[c + 1] > 1040 && Math.max(y[a], y[b], y[c]) > -4400 && Math.min(y[a], y[b], y[c]) < 4400 && Math.max(y[a + 2], y[b + 2], y[c + 2]) > -3400 && Math.min(y[a + 2], y[b + 2], y[c + 2]) < 3400;
+          (up ? high : low).push(all[i], all[i + 1], all[i + 2]);
         }
         all.set(low); all.set(high, low.length);
         g.setIndex(new T.BufferAttribute(all, 1)); parts.push({g, low: low.length});
@@ -125,7 +126,7 @@
           map: {value: p.tex ? drawn[p.tex] ||= texture(maps[p.tex]) : null}, light: {value: lit}, probe: {value: mirror}, color: {value: new T.Color().setRGB(...p.color)},
           eye: {value: new T.Vector3(data.eye[0] + 500, data.eye[1], data.eye[2] + 250)}, um: {value: p.um}, range: {value: data.range}, gloss: {value: p.gloss}, rough: {value: p.rough}, low: {value: -300}, high: {value: 780}};
         const looks = [defines, {...defines, OPEN: 1}].map(defines => new T.ShaderMaterial({vertexShader: vertex, fragmentShader: fragment, defines, side: T.DoubleSide, uniforms}));
-        const o = new T.Mesh(g, looks[+open]); o.userData.looks = looks;
+        const o = new T.Mesh(g, looks[+open]); o.userData.looks = looks; o.visible = false; made.push(o);
         o.matrixAutoUpdate = false; o.frustumCulled = false; o.name = p.n;
         root.add(o);
       }
@@ -148,6 +149,10 @@
             }`}));
         dome.renderOrder = -5; dome.matrixAutoUpdate = false; root.add(dome);
       }
+      for (const t of textures) { await Load.next(); if (gone) return; settle?.(t); }
+      await ripe?.(root, () => { for (const o of made) o.material = o.userData.looks[+!o.userData.looks.indexOf(o.material)]; }); if (gone) return;
+      air = light1;
+      for (const o of made) { o.visible = true; o.material = o.userData.looks[+open]; }
       changed?.();
     }).catch(e => { console.warn(String(e)); if (!gone) globalThis.Rooms.failed?.(place); });
     // The lamps above the table, seen only from below.
@@ -158,9 +163,7 @@
     }
     const lamp = new T.Mesh(bars.geometry(), new T.MeshBasicMaterial({vertexColors: true}));
     root.add(lamp);
-    // Both kinds of shaders are made at once, so that the first look from outside does not stutter.
-    const warm = compile => { const all = root.children.filter(o => o.userData.looks); for (const k of [+!open, +open]) { for (const o of all) o.material = o.userData.looks[k]; compile(); } };
-    return {root, warm, ready: wait, get air() { return air; }, view(camera, see = null) {
+    return {root, ready: wait, get air() { return air; }, view(camera, see = null) {
       above = camera.position.y > LAMP.y - 60; lamp.visible = !above;
       if (see) { thin.value.set(1, see.near ? 1 : 0); bounds.value.y = above ? 1e5 : ceil; }
       if (open !== !!see) { open = !!see; for (const o of root.children) if (o.userData.looks) o.material = o.userData.looks[+open]; }
