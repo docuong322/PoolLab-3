@@ -13,6 +13,18 @@
 #     K7P2MX = Predator REVO, Diamond
 #     K7P2MX = tất cả
 
+# CHO MÁY NÀO VÀO CHƠI
+#     Khóa = tắt     ai có link cũng vào được
+#     Khóa = bật     chỉ những máy ghi bên dưới vào được
+# Người mới mở link sẽ thấy "Mã máy" của họ và gửi mã đó cho bạn.
+# Mỗi máy một dòng: mã máy, dấu =, rồi tên cho dễ nhớ, ví dụ:
+#     K7P2MX = Nam
+# Muốn thu lại thì xóa dòng đó. Tệp này ai cũng xem được, chỉ nên ghi biệt danh.
+
+[Ai được vào]
+Khóa = tắt
+
+
 [Riêng từng máy]
 
 

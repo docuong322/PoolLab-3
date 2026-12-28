@@ -6,7 +6,7 @@
   'use strict';
   const plain = s => String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '');
   const shelves = {...Catalog.shelves, people: Catalog.people};
-  const heads = {codanh: 'play', copha: 'break', conhay: 'jump', ban: 'table', bobi: 'balls', bi: 'balls', khonggian: 'arena', cothu: 'people', riengtungmay: 'own', rieng: 'own'};
+  const heads = {codanh: 'play', copha: 'break', conhay: 'jump', ban: 'table', bobi: 'balls', bi: 'balls', khonggian: 'arena', cothu: 'people', riengtungmay: 'own', rieng: 'own', aiduocvao: 'door', mayduocvao: 'door', duocvao: 'door'};
   // Always free, so that nobody is ever left without a cue, a table or somebody to play.
   const always = {play: ['ngocmy'], people: ['toi', 'son']};
   for (const s in Catalog.shelves) always[s] = [Catalog.first(s)];
@@ -19,6 +19,8 @@
       const line = raw.replace(/(^|\s)#.*$/, '').trim(); if (!line) continue;
       const head = /^\[(.+)\]$/.exec(line);
       if (head) { at = heads[plain(head[1])] || ''; if (!at) bad.push(line); continue; }
+      // Who may come in at all is looked at by tools/web/cua.js; here only slips of the pen are found.
+      if (at === 'door') { const who = line.split('=')[0]; if (plain(who) !== 'khoa' && Relay.clean(who).length !== Relay.size) bad.push(line); continue; }
       const cut = line.lastIndexOf('='), name = line.slice(0, cut), value = line.slice(cut + 1).trim();
       if (cut < 1 || !at) { bad.push(line); continue; }
       if (at === 'own') {

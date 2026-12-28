@@ -11,6 +11,8 @@
     const had = !!navigator.serviceWorker.controller; let fresh = false;
     navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => {
       globalThis.renewWeb = async () => { try { await r.update(); for (const k of await caches.keys()) await caches.delete(k); } catch {} location.reload(); };
+      // Asked for at every start: left to itself a browser may wait for a day.
+      if (had) r.update().catch(() => {});
       document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
     }, () => {});
     // A new edition arrived: taken over at once on the front page, else at the next start.

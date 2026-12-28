@@ -2,3 +2,21 @@
 #install{position:absolute;left:calc(var(--l) + 20px);bottom:calc(var(--b) + 76px);z-index:3;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(41% - 22px);padding:6px 6px 6px 14px;border-radius:16px;background:#17171bf5;border:1px solid #e9bf5766;box-shadow:0 8px 30px #000a;font-size:13px;line-height:1.35}
 #install svg{display:inline-block;width:17px;height:17px;vertical-align:-3px;color:var(--gold)}#install .secondary{flex:none;min-height:38px;padding:6px 14px}#install .iconbtn{flex:none;width:36px;height:36px}
 @media (orientation:portrait){#install{max-width:calc(100% - 40px)}}
+
+/* The door: shown until the owner has let this phone in. */
+#door{position:fixed;inset:0;z-index:100;display:grid;place-items:center;overflow:auto;padding:calc(var(--t) + 18px) calc(var(--r) + 18px) calc(var(--b) + 18px) calc(var(--l) + 18px);background:radial-gradient(ellipse 90% 80% at 50% 30%,#12382c,#07100d 62%,#030304);transition:opacity .4s}
+#door.gone{opacity:0;pointer-events:none}
+#door .card{display:flex;align-items:flex-start;gap:20px;width:100%;max-width:560px}
+#door img{flex:none;border-radius:18px;box-shadow:0 8px 28px #000a}
+#door h1{margin:0 0 8px;font-size:22px;line-height:1.2}
+#door p{margin:0 0 10px;color:#d9d7d0;font-size:15.5px;line-height:1.45}
+#door b{color:var(--paper)}
+#door ol{margin:0 0 12px;padding-left:20px;line-height:1.75;font-size:15.5px}
+#door p svg,#door li svg{display:inline-block;width:18px;height:18px;vertical-align:-3px;color:var(--gold)}
+#door small{display:block;color:var(--muted);font-size:13px}
+#door strong{display:block;margin:2px 0 10px;color:var(--gold);font:700 40px/1.1 ui-monospace,Menlo,"Roboto Mono",monospace;letter-spacing:3px;user-select:text;-webkit-user-select:text}
+#doorSays{min-height:1.45em;font-size:14px!important;color:var(--muted)!important}#doorSays:empty{display:none}
+#door .keys{display:flex;flex-wrap:wrap;gap:10px}#door .keys:empty{display:none}
+#door button{min-height:46px;padding:10px 20px}
+#door .quiet{padding:10px 4px;font-weight:500;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+@media (orientation:portrait) and (max-width:620px){#door .card{flex-direction:column;max-width:380px}#door button:not(.quiet){flex:1 1 40%}}
