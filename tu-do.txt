@@ -21,7 +21,7 @@
 # Muốn thu lại thì xóa dòng đó. Tệp này ai cũng xem được, chỉ nên ghi biệt danh.
 
 [Ai được vào]
-Khóa = tắt
+Khóa = bật
 # Ví dụ, muốn dùng thì bỏ dấu # ở đầu dòng và thay mã máy thật vào:
 # K7P2MX = Nam
 # HD48QT = Hùng
