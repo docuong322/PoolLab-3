@@ -25,7 +25,7 @@ Khóa = bật
 # Ví dụ, muốn dùng thì bỏ dấu # ở đầu dòng và thay mã máy thật vào:
 # K7P2MX = Nam
 # HD48QT = Hùng
-BKHUS7 = Cường đẳng cấp
+AT4C47 = Cường đẳng cấp
 UMWNEH = QHD
 L5QD4R = CQH
 GE587Z = Nguyễn Bảo Lâm
