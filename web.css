@@ -18,5 +18,6 @@
 #doorSays{min-height:1.45em;font-size:14px!important;color:var(--muted)!important}#doorSays:empty{display:none}
 #door .keys{display:flex;flex-wrap:wrap;gap:10px}#door .keys:empty{display:none}
 #door button{min-height:46px;padding:10px 20px}
+#door .hint{margin:14px 0 0;font-size:14px;color:var(--muted)}
 #door .quiet{padding:10px 4px;font-weight:500;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 @media (orientation:portrait) and (max-width:620px){#door .card{flex-direction:column;max-width:380px}#door button:not(.quiet){flex:1 1 40%}}

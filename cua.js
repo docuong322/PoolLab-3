@@ -13,9 +13,30 @@
   let deaf = false;
   const get = k => { try { return JSON.parse(localStorage.getItem('poollab.' + k)); } catch { return null; } };
   const put = (k, v) => { try { if (v === null) localStorage.removeItem('poollab.' + k); else localStorage.setItem('poollab.' + k, JSON.stringify(v)); } catch { deaf = true; } };
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  const alone = matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches || navigator.standalone === true;
+  // Browsers inside chat apps keep their own store, and so does the iPhone's home screen.
+  const inside = /Zalo|FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|TikTok|musical_ly|BytedanceWebview|; wv\)/i.test(ua);
   // The same code as in locks.js: it stands in the settings of the game as well.
-  let code = get('device');
-  if (typeof code !== 'string' || code.length !== SIZE) { code = Array.from(crypto.getRandomValues(new Uint8Array(SIZE)), v => ABC[v & 31]).join(''); put('device', code); }
+  // The address carries it over to the next store of the same phone. "may" only counts when
+  // started from the home screen, "tu" only for a few minutes, so a link that is passed on
+  // never brings the code to somebody else's phone.
+  const valid = c => typeof c === 'string' && c.length === SIZE && clean(c) === c, asked0 = new URLSearchParams(location.search);
+  let code = get('device'); const mine = valid(code), [from, when] = (asked0.get('tu') || '').split('.');
+  if (!mine && alone && valid(asked0.get('may'))) { code = asked0.get('may'); put('device', code); }
+  else if (valid(from) && Math.abs(Date.now() - parseInt(when, 36)) < 4 * 60e3 && !(mine && get('door')?.code === code)) { code = from; put('device', code); }
+  else if (!mine) { code = Array.from(crypto.getRandomValues(new Uint8Array(SIZE)), v => ABC[v & 31]).join(''); put('device', code); }
+  const pass = () => code + '.' + Date.now().toString(36);
+  function dress() {
+    const q = new URLSearchParams(location.search); q.delete('may'); q.delete('tu');
+    if (inside) q.set('tu', pass()); else if (ios && !alone) q.set('may', code);
+    const to = location.pathname + (String(q) ? '?' + q : '') + location.hash;
+    if (to !== location.pathname + location.search + location.hash) try { history.replaceState(history.state, '', to); } catch {}
+  }
+  dress();
+  if (inside || ios && !alone) { setInterval(() => { if (!document.hidden) dress(); }, 60e3); setTimeout(dress, 12e3); }
+  // Without a start address of its own the home screen of an iPhone keeps the one shown now.
+  if (ios) document.querySelector('link[rel=manifest]')?.remove();
 
   // {lock, who}. A list without the section, or with "Khóa = tắt", lets everybody in.
   // Whoever got something opened under [Riêng từng máy] may of course come in too.
@@ -70,14 +91,9 @@
     setInterval(() => { if (out && document.body.classList.contains('home') && document.getElementById('shade').hidden && document.getElementById('gallery').hidden) location.reload(); }, 1500);
   }
 
-  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
-  const alone = matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches || navigator.standalone === true;
-  // Browsers inside chat apps keep their own store: a code from there is worth nothing in the real one.
-  const inside = /Zalo|FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|TikTok|musical_ly|BytedanceWebview|; wv\)/i.test(ua);
-  const link = location.origin + location.pathname + location.search;
   const shareIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m-4 4 4-4 4 4M7 10H5v11h14V10h-2"/></svg>';
-  const wrap = (body, keys) => '<div class="card"><img src="icon/icon-192.png" alt="" width="76" height="76"><div><h1>PoolLab 3</h1>' + body + '<div class="keys">' + keys + '</div></div></div>';
-  const key = (id, text, main) => '<button id="' + id + '" class="' + (main ? 'primary' : id === 'doorCode' ? 'quiet' : 'secondary') + '">' + text + '</button>';
+  const wrap = (body, keys, hint) => '<div class="card"><img src="icon/icon-192.png" alt="" width="76" height="76"><div><h1>PoolLab 3</h1>' + body + '<div class="keys">' + keys + '</div>' + (hint ? '<p class="hint">' + hint + '</p>' : '') + '</div></div>';
+  const key = (id, text, main) => '<button id="' + id + '" class="' + (main ? 'primary' : id === 'doorOut' ? 'quiet' : 'secondary') + '">' + text + '</button>';
   const on = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = fn; };
   const say = t => { const p = document.getElementById('doorSays'); if (p) p.textContent = t; };
   async function copy(text) {
@@ -88,23 +104,18 @@
   function show(what) {
     shown = what; if (!page.isConnected) document.body.append(page);
     if (what === 'wait') page.innerHTML = wrap('<p id="doorSays">Đang mở…</p>', '');
-    if (what === 'inside') {
-      page.innerHTML = wrap('<p>Bạn đang xem trong một ứng dụng khác, như Zalo hay Facebook.</p><p>' + (ios ? 'Bấm nút <b>⋯</b> hoặc ' + shareIcon + ' rồi chọn <b>Mở bằng Safari</b>.' : 'Mở bằng Chrome để chơi và giữ được dữ liệu trên máy.') + '</p><p id="doorSays"></p>', (ios ? '' : key('doorOut', 'Mở bằng Chrome', true)) + key('doorLink', 'Chép link') + key('doorCode', 'Vẫn chơi ở đây'));
-      on('doorOut', () => { location.href = 'intent://' + link.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(link) + ';end'; });
-      on('doorLink', async () => say(await copy(link) ? 'Đã chép link. Mở ' + (ios ? 'Safari' : 'Chrome') + ' rồi dán vào ô địa chỉ.' : 'Chưa chép được link.'));
-    }
-    if (what === 'home') page.innerHTML = wrap('<p>Trên iPhone, thêm game vào màn hình chính trước, rồi mở từ đó để lấy mã.</p><ol><li>Bấm nút Chia sẻ ' + shareIcon + '</li><li>Chọn <b>Thêm vào MH chính</b></li><li>Mở <b>PoolLab 3</b> từ màn hình chính</li></ol>', key('doorCode', 'Vẫn chơi trong trình duyệt'));
     if (what === 'code') {
-      page.innerHTML = wrap('<p>Máy này chưa được mời. Gửi mã cho người đã đưa link cho bạn. Được duyệt xong, game tự mở.</p><small>Mã máy</small><strong id="doorMark">' + code.slice(0, 3) + ' ' + code.slice(3) + '</strong><p id="doorSays"></p>', key('doorSend', 'Gửi mã', true) + key('doorTry', 'Kiểm tra lại'));
+      page.innerHTML = wrap('<p>Máy này chưa được mời. Gửi mã cho người đã đưa link cho bạn. Được duyệt xong, game tự mở.</p><small>Mã máy</small><strong id="doorMark">' + code.slice(0, 3) + ' ' + code.slice(3) + '</strong><p id="doorSays"></p>', key('doorSend', 'Gửi mã', true) + key('doorTry', 'Kiểm tra lại') + (inside && !ios ? key('doorOut', 'Mở bằng Chrome') : ''),
+        inside ? (ios ? 'Để giữ được dữ liệu, nên bấm <b>⋯</b> rồi chọn mở bằng Safari.' : 'Để giữ được dữ liệu, nên chơi bằng Chrome.') : ios && !alone ? 'Muốn chơi toàn màn hình: bấm Chia sẻ ' + shareIcon + ' rồi chọn <b>Thêm vào Màn hình chính</b>.' : '');
       if (deaf) say('Trình duyệt đang chặn lưu dữ liệu, hoặc đang ở tab ẩn danh. Hãy mở bằng tab thường rồi mới gửi mã.');
       on('doorSend', async () => {
         const text = 'Cho mình vào PoolLab 3 nhé. Mã máy: ' + code;
         if (navigator.share) try { await navigator.share({text}); return; } catch (e) { if (e.name === 'AbortError') return; }
         say(await copy(text) ? 'Đã chép mã. Dán vào tin nhắn để gửi.' : 'Chưa chép được, hãy gõ lại mã ở trên.');
       });
+      on('doorOut', () => { const q = new URLSearchParams(location.search); q.set('tu', pass()); const to = location.origin + location.pathname + '?' + q; location.href = 'intent://' + to.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(to) + ';end'; });
       on('doorTry', () => { say('Đang kiểm tra…'); check(true); });
     }
-    on('doorCode', () => show('code'));
   }
   const clock = () => new Date().toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'});
   let busy = false, turn = 0;
@@ -112,7 +123,7 @@
     if (playing || busy) return; busy = true;
     const v = await verdict(asking || turn++ % 5 === 0); busy = false;
     if (v) { say('Đã được duyệt, đang mở…'); play(); return; }
-    if (shown === '' || shown === 'wait') show(inside ? 'inside' : ios && !alone ? 'home' : 'code');
+    if (shown === '' || shown === 'wait') show('code');
     if (shown === 'code' && !deaf) say(v === null ? 'Chưa có mạng nên chưa kiểm tra được.' : asking ? 'Chưa được duyệt, kiểm tra lúc ' + clock() + '.' : document.getElementById('doorSays').textContent);
   }
   // Let in before: straight to the table, also without a net. The list is looked at afterwards.

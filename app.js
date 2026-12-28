@@ -1249,6 +1249,9 @@ function paintHome(){
  if(go)bind('hResume',resume);
  if(wait?.state)bind('hKept',()=>{put('kept',null);put('match',wait);leaveHome();restore()});
  bind('hQuick',()=>loadMatch(lastMode(),'cpu'));
+ // The owner opens things for one phone by its code, so it stands where nobody has to look for it.
+ const mark=$('homeCode'),own=()=>mark.innerHTML='Mã máy <b>'+Locks.code.slice(0,3)+' '+Locks.code.slice(3)+'</b>';mark.hidden=!WEB||Locks.open;own();
+ mark.onclick=()=>{const text='Mã máy PoolLab 3 của mình: '+Locks.code;if(navigator.share)navigator.share({text}).catch(()=>{});else navigator.clipboard?.writeText(text).then(()=>{mark.textContent='Đã chép mã máy';setTimeout(own,1800)},()=>{})};
  for(const b of $('cards').children)b.onclick=()=>{const k=b.dataset.card;if(k==='train')practise();else if(k==='school')academy();else if(k==='shop')bag.shop('play');else matches(false,{player:k})};
  for(const b of $('wear').children)b.onclick=()=>bag.shop(b.dataset.wear)
 }

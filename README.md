@@ -22,7 +22,7 @@ Một người vào **Online**, bấm **Tạo phòng** rồi **Gửi mã**. Ngư
 
 ## Ai được vào
 
-Mục `[Ai được vào]` trong [`tu-do.txt`](tu-do.txt) quyết định máy nào vào được. Khi ghi `Khóa = bật`, máy lạ chỉ thấy **Mã máy** của mình; thêm mã đó vào mục này thì máy đó tự mở. Mỗi trình duyệt có một mã riêng, nên trên iPhone hãy thêm game vào màn hình chính trước rồi mới lấy mã.
+Mục `[Ai được vào]` trong [`tu-do.txt`](tu-do.txt) quyết định máy nào vào được. Khi ghi `Khóa = bật`, máy lạ chỉ thấy **Mã máy** của mình; thêm mã đó vào mục này thì máy đó tự mở. Khi đã vào game, mã máy nằm ngay trên màn hình chính, bấm vào để gửi. Mỗi trình duyệt có một mã riêng.
 
 ## Bảng mở khóa
 
