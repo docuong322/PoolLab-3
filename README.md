@@ -18,7 +18,7 @@ Chơi ngang màn hình. Trên iPhone, gạt nút rung sang chế độ có chuô
 
 ## Chơi hai máy
 
-Một người vào **Online**, bấm **Tạo phòng** rồi **Gửi mã**. Người kia bấm vào link nhận được là vào phòng, hoặc mở **Online** và nhập mã. iPhone và Android chơi chung được. Lỡ thoát hoặc mất mạng thì mở lại trong 30 phút để đánh tiếp. Nếu màn hình đứng ở “Đang kết nối”, Wi-Fi đó đang chặn, hãy chuyển sang 4G.
+Một người vào **Online**, bấm **Tạo phòng** rồi **Gửi mã**. Người kia bấm vào link nhận được là vào phòng, hoặc mở **Online** và nhập mã. iPhone và Android chơi chung được. Lỡ thoát hoặc mất mạng thì mở lại trong 30 phút để đánh tiếp. Bạn bè khác có mã phòng thì mở **Online**, nhập mã rồi bấm **Xem** để xem trực tiếp. Nếu màn hình đứng ở “Đang kết nối”, Wi-Fi đó đang chặn, hãy chuyển sang 4G.
 
 ## Bảng mở khóa
 
