@@ -463,8 +463,10 @@
           if (hole && !d.over) {
             // Still on the cloth of the shelf: it rolls on until its middle is past the slate.
             const dx = hole.x - d.x, dy = hole.y - d.y, l = Math.hypot(dx, dy) || 1, v = Math.max(110, Math.hypot(d.vx, d.vy));
-            if (l > hole.r) {
-              const k = Math.min(1, h * 26), ux = d.vx / v * (1 - k) + dx / l * k, uy = d.vy / v * (1 - k) + dy / l * k, w = v / (Math.hypot(ux, uy) || 1);
+            // The faster it comes the harder it turns to the hole: with too little of that a fast ball
+            // circled round the mouth of the pocket.
+            if (l > hole.r && (d.lip = (d.lip || 0) + h) < .3) {
+              const k = Math.min(1, h * Math.max(26, 3 * v / l)), ux = d.vx / v * (1 - k) + dx / l * k, uy = d.vy / v * (1 - k) + dy / l * k, w = v / (Math.hypot(ux, uy) || 1);
               d.vx = ux * w; d.vy = uy * w; d.rx = d.vx; d.ry = d.vy; d.x += d.vx * h; d.y += d.vy * h; spinStep(d, h, r); continue;
             }
             d.over = true;

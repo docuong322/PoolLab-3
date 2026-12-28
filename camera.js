@@ -142,15 +142,17 @@
     }
     /* Somebody else is playing: the picture a person across the table has of them. seen says
        what there is to see: head and place of the player, the cue ball, where the shot goes,
-       and what is going on (walk, aim, roll, show). From that follow a direction, which way
+       the balls still on the table, and what is going on (walk, aim, roll, show). The player and
+       the whole layout share the picture at all times; for the shot it only comes a little closer. From that follow a direction, which way
        the camera stands from the table, and a set of points that have to be in the picture,
        each as much as it matters just now. Everything glides; nothing is ever switched. */
-    let seen = null; const cine = {on: 0, az: null, azTo: 0, azV: 0, el: .3, elV: 0, f: 42, key: '', at: null, w: {body: 1, legs: 1, far: 0, table: 0, ball: 1}, head: [500, 0, 250], elbow: [500, 0, 250], feet: [500, 250], ball: [500, 250], aim: [500, 250], side: 1};
+    let seen = null; const cine = {on: 0, az: null, azTo: 0, azV: 0, el: .3, elV: 0, f: 42, key: '', at: null, w: {body: 1, legs: 1, far: 0, table: 0, ball: 1}, head: [500, 0, 250], elbow: [500, 0, 250], feet: [500, 250], ball: [500, 250], aim: [500, 250], box: null, tall: 250};
+    const spread = s => { let o = null; for (const b of s.balls || []) o = o ? [Math.min(o[0], b.x), Math.max(o[1], b.x), Math.min(o[2], b.y), Math.max(o[3], b.y)] : [b.x, b.x, b.y, b.y]; return o || [s.ball[0], s.ball[0], s.ball[1], s.ball[1]]; };
     // From where: across from the player, a little to one side of the line of the shot, on the shortest way.
     function cross() {
       const p = seen.dest || seen.place, a = seen.angle, now = cine.az ?? view.az; let best = now, low = 1e9;
       for (let i = 0; i < 48; i++) {
-        const w = i * PI / 24, c = Math.cos(w), s = Math.sin(w), x = p[0] - 500, z = (p[1] - 250) * 1.7, near = (c * x + s * z) / (Math.hypot(x, z) || 1); let v = .16 * Math.abs(wrap(w - now));
+        const w = i * PI / 24, c = Math.cos(w), s = Math.sin(w), x = p[0] - 500, z = (p[1] - 250) * 1.7, near = (c * x + s * z) / (Math.hypot(x, z) || 1); let v = .22 * Math.abs(wrap(w - now));
         v += 1.5 * smooth(-.25, .55, near);
         if (a != null) { const off = wrap(w - a), k = Math.abs(off); v += .9 * smooth(.95, 2.1, k) + .55 * smooth(.42, .10, k) + (off < 0 ? .06 : 0); }
         // Along the table there is more room and a calmer picture than from its corners.
@@ -162,36 +164,58 @@
     function follow3(dt) {
       const want = seen && !view.turned ? 1 : 0, s = seen;
       if (want && !cine.on) { // starts from where the eyes are
-        cine.az = pose ? Math.atan2(pose.z - CZ, pose.x - CX) : view.az; cine.azV = cine.elV = 0; cine.el = clamp(pose ? pose.pitch : .4, .2, .6); cine.key = ''; cine.head = s.head.slice(); cine.elbow = s.head.slice(); cine.feet = s.place.slice(); cine.ball = s.ball.slice(); cine.aim = (s.aim || s.ball).slice(); cine.at = null; cine.w = {body: s.stage === 'roll' ? 0 : 1, legs: 1, far: 0, table: s.stage === 'roll' ? 1 : .3, ball: 1};
+        cine.az = pose ? Math.atan2(pose.z - CZ, pose.x - CX) : view.az; cine.azV = cine.elV = 0; cine.el = clamp(pose ? pose.pitch : .4, .2, .6); cine.key = ''; cine.head = s.head.slice(); cine.elbow = s.head.slice(); cine.feet = s.place.slice(); cine.ball = s.ball.slice(); cine.aim = (s.aim || s.ball).slice(); cine.off = null; cine.v = {}; cine.box = spread(s); cine.w = {body: 1, legs: 0, far: 0, table: 1, ball: 1};
       }
       cine.on = clamp(cine.on + (want ? dt / 1.1 : -dt / .45), 0, 1); if (!cine.on || !s) return !!cine.on;
       const key = s.stage === 'roll' ? cine.key : [s.stage === 'aim' || s.angle != null ? Math.round(s.angle * 12) : 'x', Math.round((s.dest || s.place)[0] / 90), Math.round((s.dest || s.place)[1] / 90)].join();
       if (key !== cine.key) { cine.key = key; cine.azTo = cross(); }
       const spring = (n, to, w) => { const q = cine[n] - to, v = cine[n + 'V'], b = v + w * q, x = Math.exp(-w * dt); cine[n] = to + (q + b * dt) * x; cine[n + 'V'] = (v - w * b * dt) * x; };
       spring('az', cine.az + wrap(cine.azTo - cine.az), s.stage === 'aim' ? 2.3 : 1.7);
-      spring('el', {walk: .27, aim: .21, roll: .50, show: .12}[s.stage], s.stage === 'roll' ? 2.4 : 1.9);
-      const go = (o, to, tau) => { for (const k in to) o[k] += (to[k] - o[k]) * rate(dt, tau); };
-      go(cine.head, s.head, .20); go(cine.elbow, s.elbow || s.head, .3); go(cine.feet, s.place, .20); go(cine.ball, s.ball, s.stage === 'roll' ? .35 : .5); go(cine.aim, s.aim || s.ball, .5);
-      go(cine.w, {walk: {body: 1, legs: 1, far: .5, table: .22, ball: .9}, aim: {body: 1, legs: .25, far: .95, table: 0, ball: 1}, roll: {body: .5, legs: 0, far: 0, table: 1, ball: .4}, show: {body: 1, legs: .1, far: 0, table: 0, ball: 0}}[s.stage], s.stage === 'roll' ? .38 : .6);
-      cine.f += ({walk: 40, aim: 36, roll: 43, show: 34}[s.stage] - cine.f) * rate(dt, .6);
+      spring('el', {walk: .43, aim: .38, roll: .47, show: .36}[s.stage], s.stage === 'roll' ? 2.4 : 1.6);
+      // Eased at both ends: nothing the picture hangs on may start or stop with a jerk.
+      const go = (n, to, tau) => {
+        const o = cine[n], v = cine.v[n] ||= {}, w = 1.7 / tau, x = Math.exp(-w * dt);
+        for (const k in to) { const q = o[k] - to[k], b = (v[k] || 0) + w * q; o[k] = to[k] + (q + b * dt) * x; v[k] = ((v[k] || 0) - w * b * dt) * x; }
+      };
+      // After the shot the player gets up: the picture leaves room for that at once.
+      if (s.stage === 'walk') cine.tall = Math.max(s.head[1], 200);
+      go('head', [s.head[0], Math.max(s.head[1], {roll: cine.tall, aim: cine.tall * .62}[s.stage] || 0), s.head[2]], .34); go('elbow', s.elbow || s.head, .4); go('feet', s.place, .34); go('ball', s.ball, .5); go('aim', s.aim || s.ball, .5); go('box', spread(s), s.stage === 'roll' ? 1.1 : .6);
+      go('w', {walk: {body: 1, legs: .2, far: .5, table: .92, ball: 1}, aim: {body: 1, legs: 0, far: 1, table: .9, ball: 1}, roll: {body: 1, legs: 0, far: 0, table: 1, ball: 1}, show: {body: 1, legs: 0, far: 0, table: .85, ball: 1}}[s.stage], s.stage === 'roll' ? .38 : .7);
+      cine.lens = [cine.f]; go('lens', [{walk: 43, aim: 42, roll: 43, show: 42}[s.stage]], .6); cine.f = cine.lens[0];
+      // Where the camera stands, seen from the table: eased once more, for the points that hold
+      // the picture change from one to the next.
+      const to = framed(); if (cine.off) go('off', to, .3); else cine.off = to;
       return true;
     }
-    function cinePose() {
+    function framed() {
       const {az, el, w, head: H, feet: F, ball: B, aim: A} = cine, ca = Math.cos(az), sa = Math.sin(az), ce = Math.cos(el), se = Math.sin(el);
       const f = [-ca * ce, -se, -sa * ce], r = [sa, 0, -ca], u = [-ca * se, ce, -sa * se]; // forward, right, up
-      const mid = [H[0], Math.min(H[1] - 60, 60), H[2]], half = Math.tan(clamp(cine.f * (aspect < 1.5 ? 1.35 : 1), 30, 70) * RAD / 2), pts = [];
+      // A player on the camera's own side of the table would fill the picture: until it has come
+      // round, the table is what it looks at.
+      const same = smooth(.05, .75, ((H[0] - 500) * ca + (H[2] - 250) * sa) / 620), seenBody = w.body * (1 - same);
+      const mid = [mix(H[0], 500, same), mix(Math.min(H[1] - 60, 60), 0, same), mix(H[2], 250, same)], lens = Math.tan(clamp(cine.f * (aspect < 1.5 ? 1.35 : 1), 30, 70) * RAD / 2), pts = [];
       const put = (x, y, z, k) => { if (k > .004) pts.push([mix(mid[0], x, k), mix(mid[1], y, k), mix(mid[2], z, k)]); };
-      for (const q of [-62, 62]) { put(H[0] + r[0] * q, H[1] + 34, H[2] + r[2] * q, w.body); put(mix(H[0], F[0], .5) + r[0] * q, 0, mix(H[2], F[1], .5) + r[2] * q, w.body); put(F[0] + r[0] * q * .8, -150, F[1] + r[2] * q * .8, w.legs); }
-      for (const q of [-26, 26]) put(cine.elbow[0] + r[0] * q, cine.elbow[1] + 12, cine.elbow[2] + r[2] * q, w.body);
+      for (const q of [-62, 62]) { put(H[0] + r[0] * q, H[1] + 34, H[2] + r[2] * q, seenBody); put(mix(H[0], F[0], .5) + r[0] * q, 0, mix(H[2], F[1], .5) + r[2] * q, seenBody); put(F[0] + r[0] * q * .8, -150, F[1] + r[2] * q * .8, w.legs * (1 - same)); }
+      for (const q of [-26, 26]) put(cine.elbow[0] + r[0] * q, cine.elbow[1] + 12, cine.elbow[2] + r[2] * q, seenBody);
       put(B[0], -8, B[1], w.ball); put(A[0], 0, A[1], w.far * w.ball); for (const x of [-52, 1052]) for (const z of [-52, 552]) put(x, 6, z, w.table);
+      for (const x of [cine.box[0] - 30, cine.box[1] + 30]) for (const z of [cine.box[2] - 30, cine.box[3] + 30]) put(x, 0, z, w.ball);
       // The room for them on the screen: free of the scoreboard and of the keys below.
-      const T1 = half * mix(.60, .70, w.table), B1 = -half * .80, R1 = half * aspect * .86, L1 = -R1; let a = 1e9, b = -1e9, c = 1e9, d = -1e9, front = 1e9;
-      for (const p of pts) { const x = dot3(p, r), y = dot3(p, u), z = dot3(p, f); a = Math.min(a, x - L1 * z); b = Math.max(b, x - R1 * z); c = Math.min(c, y - B1 * z); d = Math.max(d, y - T1 * z); front = Math.min(front, z); }
-      const pz = Math.min((a - b) / (R1 - L1), (c - d) / (T1 - B1), front - 210), px = (a + L1 * pz + b + R1 * pz) / 2, py = (c + B1 * pz + d + T1 * pz) / 2;
-      let P = [0, 1, 2].map(i => px * r[i] + py * u[i] + pz * f[i]);
-      // Never through a wall or into the table: rather a wider picture.
-      const Q = [clamp(P[0], 500 - walls.x, 500 + walls.x), clamp(P[1], 74, walls.y), clamp(P[2], 250 - walls.z, 250 + walls.z)], lost = Math.hypot(P[0] - Q[0], P[2] - Q[2]), deep = Math.max(200, dot3(mid, f) - pz), wide = clamp(1 + lost / Math.max(200, deep - lost), 1, 1.5);
-      return make(Q[0], Q[1], Q[2], az + PI, el, 2 * Math.atan(half * wide) / RAD);
+      const frame = half => {
+        const T1 = half * mix(.60, .66, w.table), B1 = -half * .80, R1 = half * aspect * .86, L1 = -R1; let a = 1e9, b = -1e9, c = 1e9, d = -1e9, front = 1e9;
+        for (const p of pts) { const x = dot3(p, r), y = dot3(p, u), z = dot3(p, f); a = Math.min(a, x - L1 * z); b = Math.max(b, x - R1 * z); c = Math.min(c, y - B1 * z); d = Math.max(d, y - T1 * z); front = Math.min(front, z); }
+        const pz = Math.min((a - b) / (R1 - L1), (c - d) / (T1 - B1), front - 160), px = (a + L1 * pz + b + R1 * pz) / 2, py = (c + B1 * pz + d + T1 * pz) / 2;
+        return [0, 1, 2].map(i => px * r[i] + py * u[i] + pz * f[i]);
+      };
+      // Never through a wall: a room too small for the picture gets a wider lens, just as wide as it takes.
+      const inside = P => Math.abs(P[0] - 500) <= walls.x && Math.abs(P[2] - 250) <= walls.z && P[1] <= walls.y;
+      let half = lens, P = frame(half);
+      if (!inside(P)) { let lo = 1, hi = 1.6; for (let i = 0; i < 9; i++) { const k = (lo + hi) / 2; if (inside(frame(lens * k))) hi = k; else lo = k; } half = lens * hi; P = frame(half); }
+      P = [clamp(P[0], 500 - walls.x, 500 + walls.x) - 500, clamp(P[1], 74, walls.y), clamp(P[2], 250 - walls.z, 250 + walls.z) - 250];
+      return [dot3(P, r), dot3(P, u), dot3(P, f), half];
+    }
+    function cinePose() {
+      const {az, el, off: [x, y, z, half]} = cine, ca = Math.cos(az), sa = Math.sin(az), ce = Math.cos(el), se = Math.sin(el);
+      return make(clamp(500 + x * sa - y * ca * se - z * ca * ce, 470 - walls.x, 530 + walls.x), Math.max(74, y * ce - z * se), clamp(250 - x * ca - y * sa * se - z * sa * ce, 220 - walls.z, 280 + walls.z), az + PI, el, 2 * Math.atan(half) / RAD);
     }
     const dot3 = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
     function watchPose() {
