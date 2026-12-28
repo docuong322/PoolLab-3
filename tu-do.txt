@@ -8,24 +8,37 @@
 # sửa chữ sau dấu =, rồi bấm Commit changes. Khoảng 1 đến 10 phút sau,
 # ai mở lại game trên trang web sẽ thấy đồ mới.
 #
-# Mở riêng cho một người: xin họ "Mã máy" (Cài đặt > Thông tin),
-# rồi thêm một dòng ở mục [Riêng từng máy], ví dụ:
-#     K7P2MX = Predator REVO, Diamond
-#     K7P2MX = tất cả
+# Mở đồ riêng cho một người: xem mục [Riêng từng máy] bên dưới.
+# "Mã máy" của mỗi người nằm trong game, ở Cài đặt > Thông tin.
+#
+# Dòng nào có dấu # ở đầu là ghi chú hoặc ví dụ, game không đọc.
 
 # CHO MÁY NÀO VÀO CHƠI
 #     Khóa = tắt     ai có link cũng vào được
 #     Khóa = bật     chỉ những máy ghi bên dưới vào được
 # Người mới mở link sẽ thấy "Mã máy" của họ và gửi mã đó cho bạn.
-# Mỗi máy một dòng: mã máy, dấu =, rồi tên cho dễ nhớ, ví dụ:
-#     K7P2MX = Nam
+# Mỗi máy một dòng: mã máy, dấu =, rồi tên cho dễ nhớ.
 # Muốn thu lại thì xóa dòng đó. Tệp này ai cũng xem được, chỉ nên ghi biệt danh.
 
 [Ai được vào]
 Khóa = tắt
+# Ví dụ, muốn dùng thì bỏ dấu # ở đầu dòng và thay mã máy thật vào:
+# K7P2MX = Nam
+# HD48QT = Hùng
 
+
+# MỞ ĐỒ TRONG CỬA HÀNG CHO TỪNG MÁY
+# Mỗi máy một dòng: mã máy, dấu =, rồi tên món. Nhiều món thì cách nhau bằng dấu phẩy.
+# Tên món chép đúng như các bảng bên dưới: bàn, bộ bi, cơ, không gian, cơ thủ.
+# Máy đó dùng được ngay, không tốn xu, kể cả món đang ghi là khóa.
+# Máy có tên ở mục này cũng được vào chơi, không cần ghi lại ở mục trên.
 
 [Riêng từng máy]
+# Ví dụ, muốn dùng thì bỏ dấu # ở đầu dòng và thay mã máy thật vào:
+# K7P2MX = PoolLab Long Vân
+# K7P2MX = Predator REVO, Diamond, Loft gạch đỏ
+# HD48QT = Long Sấm, Cẩm thạch, PoolLab Hỏa Long
+# HD48QT = tất cả
 
 
 [Bàn]
