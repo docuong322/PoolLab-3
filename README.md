@@ -11,7 +11,7 @@ Bi-a góc nhìn người thật. Đấu với máy, chơi hai người trên m�
 | Máy | Cách làm |
 | --- | --- |
 | iPhone, iPad | Mở link trên bằng **Safari**, bấm **Chia sẻ**, chọn **Thêm vào MH chính**. Mở PoolLab 3 từ màn hình chính để chơi toàn màn hình. Cần iOS 15 trở lên. |
-| Android | Mở link bằng Chrome rồi bấm **Cài đặt**. |
+| Android | Mở link bằng Chrome, thêm vào màn hình chính, rồi mở game từ biểu tượng. |
 | Máy tính | Mở link bằng trình duyệt. |
 
 Chơi ngang màn hình. Trên iPhone, gạt nút rung sang chế độ có chuông thì mới nghe được tiếng.
@@ -22,7 +22,7 @@ Một người vào **Online**, bấm **Tạo phòng** rồi **Gửi mã**. Ngư
 
 ## Ai được vào
 
-Mục `[Ai được vào]` trong [`tu-do.txt`](tu-do.txt) quyết định máy nào vào được. Khi ghi `Khóa = bật`, máy lạ chỉ thấy **Mã máy** của mình; thêm mã đó vào mục này thì máy đó tự mở. Khi đã vào game, mã máy nằm ngay trên màn hình chính, bấm vào để gửi. Mỗi trình duyệt có một mã riêng.
+Mục `[Ai được vào]` trong [`tu-do.txt`](tu-do.txt) quyết định máy nào vào được. Khi ghi `Khóa = bật`, máy lạ chỉ thấy **Mã máy** của mình; thêm mã đó vào mục này thì máy đó tự mở. Trên điện thoại, mã chỉ hiện khi mở game từ biểu tượng ngoài màn hình chính. Xóa dòng mã đó thì máy bị khóa lại.
 
 ## Bảng mở khóa
 

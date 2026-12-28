@@ -996,7 +996,8 @@ function close(){
 }
 // The keyboard covers the lower half of the screen: bring the field above it.
 dialog.addEventListener('focusin',e=>{if(e.target.tagName==='INPUT')setTimeout(()=>e.target.scrollIntoView({block:'start',behavior:'smooth'}),120)});
-shade.onpointerdown=e=>{if(e.target===shade)close()};
+// A slip of the finger beside the box must not cancel a room whose code is already sent.
+shade.onpointerdown=e=>{if(e.target===shade&&modal!=='room')close()};
 window.cueBack=()=>{
  if(bag.leave())return true;
  if(saving){saving.stop=true;return true}
@@ -1212,7 +1213,7 @@ function settings(at=page){
  if(at==='about')$('aboutText').innerHTML=about()
 }
 const tabsPage=(list,at)=>'<div class="seg tabs">'+Object.entries(list).map(([k,v])=>'<button data-page="'+k+'" class="'+(k===at?'selected':'')+'">'+v+'</button>').join('')+'</div>';
-const about=()=>'<p><b>'+APP.name+' · bản '+APP.version+'</b> · Mã máy <b class="mark">'+Locks.code+'</b></p>'+(Locks.bad.length?'<p><small>Dòng chưa hiểu trong tu-do.txt: '+Locks.bad.slice(0,6).map(s=>s.replace(/[<>&]/g,'')).join(' · ')+'</small></p>':'')+'<p>Bi-a góc nhìn người thật với luật rút gọn. Mọi phần trừ Chơi online đều chạy không cần mạng.</p><h3>Quyền riêng tư</h3><p>PoolLab lưu ván đang chơi, thiết lập, xu và tiến độ học trên thiết bị. Trò chơi không yêu cầu tài khoản và không chứa quảng cáo.'+(WEB?' Trang được đặt trên GitHub Pages; GitHub có thể ghi địa chỉ mạng của máy khi tải trang.':'')+'</p><p>Video chỉ được tạo khi bạn bấm Lưu ở màn hình xem lại. Video nằm trong máy của bạn, PoolLab không gửi đi đâu.</p><p>Khi bạn mở hoặc vào phòng online, tên bạn tự đặt và các cú đánh được gửi tới máy của người chơi cùng qua máy chủ trung chuyển. Nội dung được mã hóa bằng mã phòng và không được lưu lại. Ai có mã phòng cũng vào xem được trận đấu; tên người xem hiện cho hai người chơi.</p><h3>Tên thương hiệu</h3><p>Tên các hãng cơ, hãng bàn và giải đấu thuộc về chủ sở hữu của chúng. PoolLab không liên kết với các hãng và ban tổ chức này.</p><h3>Cơ thủ</h3><p>Tên, trình độ và lối đánh của các cơ thủ đều là hư cấu. Khuôn mặt và tóc dựng từ mẫu mở MakeHuman (CC0).</p><p>Bạn có thể xóa dữ liệu trong '+(WEB?'cài đặt trang web của trình duyệt':'phần thông tin ứng dụng của Android')+'.</p>';
+const about=()=>'<p><b>'+APP.name+' · bản '+APP.version+'</b>'+(globalThis.hideCode?'':' · Mã máy <b class="mark">'+Locks.code+'</b>')+'</p>'+(Locks.bad.length?'<p><small>Dòng chưa hiểu trong tu-do.txt: '+Locks.bad.slice(0,6).map(s=>s.replace(/[<>&]/g,'')).join(' · ')+'</small></p>':'')+'<p>Bi-a góc nhìn người thật với luật rút gọn. Mọi phần trừ Chơi online đều chạy không cần mạng.</p><h3>Quyền riêng tư</h3><p>PoolLab lưu ván đang chơi, thiết lập, xu và tiến độ học trên thiết bị. Trò chơi không yêu cầu tài khoản và không chứa quảng cáo.'+(WEB?' Trang được đặt trên GitHub Pages; GitHub có thể ghi địa chỉ mạng của máy khi tải trang.':'')+'</p><p>Video chỉ được tạo khi bạn bấm Lưu ở màn hình xem lại. Video nằm trong máy của bạn, PoolLab không gửi đi đâu.</p><p>Khi bạn mở hoặc vào phòng online, tên bạn tự đặt và các cú đánh được gửi tới máy của người chơi cùng qua máy chủ trung chuyển. Nội dung được mã hóa bằng mã phòng và không được lưu lại. Ai có mã phòng cũng vào xem được trận đấu; tên người xem hiện cho hai người chơi.</p><h3>Tên thương hiệu</h3><p>Tên các hãng cơ, hãng bàn và giải đấu thuộc về chủ sở hữu của chúng. PoolLab không liên kết với các hãng và ban tổ chức này.</p><h3>Cơ thủ</h3><p>Tên, trình độ và lối đánh của các cơ thủ đều là hư cấu. Khuôn mặt và tóc dựng từ mẫu mở MakeHuman (CC0).</p><p>Bạn có thể xóa dữ liệu trong '+(WEB?'cài đặt trang web của trình duyệt':'phần thông tin ứng dụng của Android')+'.</p>';
 
 /* ------ The front page: the table in its room turns slowly behind it. ------ */
 const unfinished=()=>state&&!state.over&&!lesson&&(count>0||race.won[0]+race.won[1]>0||kind==='practice'&&!!state.setup);
@@ -1250,7 +1251,7 @@ function paintHome(){
  if(wait?.state)bind('hKept',()=>{put('kept',null);put('match',wait);leaveHome();restore()});
  bind('hQuick',()=>loadMatch(lastMode(),'cpu'));
  // The owner opens things for one phone by its code, so it stands where nobody has to look for it.
- const mark=$('homeCode'),own=()=>mark.innerHTML='Mã máy <b>'+Locks.code.slice(0,3)+' '+Locks.code.slice(3)+'</b>';mark.hidden=!WEB||Locks.open;own();
+ const mark=$('homeCode'),own=()=>mark.innerHTML='Mã máy <b>'+Locks.code.slice(0,3)+' '+Locks.code.slice(3)+'</b>';mark.hidden=!WEB||Locks.open||!!globalThis.hideCode;own();
  mark.onclick=()=>{const text='Mã máy PoolLab 3 của mình: '+Locks.code;if(navigator.share)navigator.share({text}).catch(()=>{});else navigator.clipboard?.writeText(text).then(()=>{mark.textContent='Đã chép mã máy';setTimeout(own,1800)},()=>{})};
  for(const b of $('cards').children)b.onclick=()=>{const k=b.dataset.card;if(k==='train')practise();else if(k==='school')academy();else if(k==='shop')bag.shop('play');else matches(false,{player:k})};
  for(const b of $('wear').children)b.onclick=()=>bag.shop(b.dataset.wear)
@@ -1304,7 +1305,15 @@ function connect(code,host,was={}){
   crowd:on(gather)
  },myself)
 }
-function hangUp(){const n=net;net=null;n?.link.close()}
+function hangUp(){const n=net;net=null;if(n&&!n.watch)put('wait',null);n?.link.close()}
+// A room in which nobody has met yet. A phone may throw the page away while its player is
+// in another app sending the code, so the room is written down and opened again.
+function holdRoom(){if(net&&!net.watch&&!net.id)put('wait',{code:net.link.code,host:net.host,plan:net.plan||null,when:Date.now()})}
+function backToRoom(){
+ const w=get('wait',null);put('wait',null);
+ if(!w||!(Date.now()-w.when<18e5)||Relay.clean(String(w.code)).length!==Relay.size||!Relay.able())return;
+ if(!w.host)joinRoom(w.code);else if(types.includes(w.plan?.mode))openRoom(w.plan.mode,w)
+}
 function strangers(who,mine,why='chơi chung'){
  hangUp();openBox('Hai bản PoolLab khác nhau','<p>'+who+' cần cập nhật PoolLab để '+why+'.</p>'+(mine&&WEB?'<div class="actions"><button class="primary" id="renew">Tải bản mới</button></div>':''));if($('renew'))bind('renew',()=>globalThis.renewWeb?.()??location.reload())
 }
@@ -1339,6 +1348,7 @@ function receive(type,d){
  net.queue.push([type,d]);drain();request()
 }
 function begin(d){
+ put('wait',null);
  if(!lesson&&unfinished()&&!state.solo&&kind!=='net')put('kept',get('match',null));
  shut=null;kind='net';me=net.watch||net.host?0:1;net.mine=net.theirs=false;net.queue=[];
  race=newRace({to:limit(+d.to||1,1,99),alt:!!d.alt,table:known(Catalog.tables,d.table),guide:d.guide!==false,calls:!!d.calls,home:!!d.home,open:d.open?1:0,first:d.open?1:0,rival:net.name});
@@ -1397,7 +1407,7 @@ function share(){
 function adopt(d){
  const next=Rules.revive(d.state),r=d.race||{},n=v=>Math.round(limit(+v||0,0,999));if(!next)return;
  if(net.watch)net.need=false;
- shut=null;close();
+ shut=null;close();if(!net.watch)put('wait',null);
  const fresh=kind!=='net';
  if(fresh&&net.watch){if(!lesson&&unfinished()&&!state.solo)put('kept',get('match',null));bag.endTrial()}
  resetMotion();kind='net';me=net.watch||net.host?0:1;net.id=String(d.id);net.queue=[];net.orphan=false;net.pose=net.idle=null;net.sure?.clear();
@@ -1451,11 +1461,11 @@ function handBack(){
 const inviteFans=()=>APP.site?'Vào xem tụi mình đánh bi-a trực tiếp nhé! Mã phòng '+net.link.code+'\n'+APP.site+'?xem='+net.link.code:'Vào PoolLab, chọn Online, nhập mã '+net.link.code+' rồi bấm Xem để xem tụi mình đánh nhé!';
 function sendOut(text,button){if(globalThis.Host?.share)Host.share(text);else if(navigator.share)navigator.share({text}).catch(()=>{});else navigator.clipboard?.writeText(text).then(()=>{const b=$(button);if(b)b.textContent='Đã chép lời mời'},()=>{})}
 const invite=()=>APP.site?'Vào đánh bi-a với mình nhé! Mã phòng '+net.link.code+'\n'+APP.site+'?phong='+net.link.code:'Vào PoolLab, chọn Online, nhập mã '+net.link.code+' để đánh với mình nhé!';
-function openRoom(mode){
+function openRoom(mode,old){
  if(!Relay.able()){receiveless();return}
- connect(Relay.newCode(),true);net.plan={mode,to:pref.race,alt:pref.breaks==='alt'};
+ connect(old?.code||Relay.newCode(),true);net.plan=old?.plan||{mode,to:pref.race,alt:pref.breaks==='alt'};holdRoom();
  const code=net.link.code;
- openBox('Phòng của bạn','<p>Gửi mã này cho người chơi cùng. Trận bắt đầu ngay khi người kia vào phòng. Khi đã đủ hai người, ai có mã cũng vào xem được.</p><div class="code" aria-label="Mã phòng">'+code.slice(0,3)+' '+code.slice(3)+'</div><p id="roomNote" class="center"></p><div class="note">'+label(mode)+' · '+races[pref.race]+' · '+bag.item('table').name+'</div><div class="actions"><button class="secondary" id="cancel">Hủy phòng</button><button class="primary" id="share">Gửi mã</button></div>','','room');
+ openBox('Phòng của bạn','<p>Gửi mã này cho người chơi cùng. Trận bắt đầu ngay khi người kia vào phòng. Khi đã đủ hai người, ai có mã cũng vào xem được.</p><div class="code" aria-label="Mã phòng">'+code.slice(0,3)+' '+code.slice(3)+'</div><p id="roomNote" class="center"></p><div class="note">'+label(mode)+' · '+races[net.plan.to]+' · '+bag.item('table').name+'</div><div class="actions"><button class="secondary" id="cancel">Hủy phòng</button><button class="primary" id="share">Gửi mã</button></div>','','room');
  shut=()=>{if(kind!=='net')hangUp()};bind('cancel',close);
  bind('share',()=>sendOut(invite(),'share'));
  roomNote();blocked()
@@ -1465,7 +1475,7 @@ function joinRoom(text){
  const code=Relay.clean(text||'');
  if(code.length!==Relay.size){const n=$('codeNote');if(!n)return;n.hidden=false;n.textContent='Mã phòng có '+Relay.size+' ký tự. Hãy xem lại.';return}
  if(!Relay.able()){receiveless();return}
- connect(code,false);
+ connect(code,false);holdRoom();
  openBox('Vào phòng '+code.slice(0,3)+' '+code.slice(3),'<p id="roomNote" class="center"></p><div class="actions"><button class="secondary" id="cancel">Thôi</button><button class="primary" id="peek" hidden>Vào xem trực tiếp</button></div>','','room');
  shut=()=>{if(kind!=='net')hangUp()};bind('cancel',close);bind('peek',()=>watchRoom(code));roomNote();blocked();
  const mine=net;setTimeout(()=>{if(net===mine&&!mine.id&&mine.link.state==='open')roomNote('Chưa thấy ai trong phòng này. Hãy xem lại mã, hoặc nhờ chủ phòng mở lại PoolLab.')},14000)
@@ -1864,11 +1874,12 @@ window.addEventListener('keydown',e=>{
  if(e.code==='Space'&&!e.repeat&&e.target.tagName!=='BUTTON'){e.preventDefault();strike()}
 });
 window.addEventListener('resize',layout);window.addEventListener('orientationchange',()=>setTimeout(()=>{tall();layout()},350));window.addEventListener('room',()=>request());
-document.addEventListener('visibilitychange',()=>{if(document.hidden){save();audio.pause()}else{previous=0;request();audio.resume()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){save();holdRoom();audio.pause()}else{previous=0;request();audio.resume()}});
 allowed();crouch();padText();restore();if(!live())showHome();
 // Opened from an invitation. A match in the same room simply goes on.
 const guestCode=new URLSearchParams(location.search).get('phong'),fanCode=new URLSearchParams(location.search).get('xem');
 if(fanCode){try{window.history.replaceState(null,'',location.pathname)}catch{}if(!live())watchRoom(fanCode)}
 else if(guestCode){try{window.history.replaceState(null,'',location.pathname)}catch{}if(!live()&&Relay.clean(guestCode).length===Relay.size)joinRoom(guestCode)}
+else if(!live())backToRoom();
 Locks.refresh()
 })();
