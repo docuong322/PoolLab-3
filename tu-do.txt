@@ -25,7 +25,7 @@ Khóa = bật
 # Ví dụ, muốn dùng thì bỏ dấu # ở đầu dòng và thay mã máy thật vào:
 # K7P2MX = Nam
 # HD48QT = Hùng
-
+BKHUS7 = Cường
 
 # MỞ ĐỒ TRONG CỬA HÀNG CHO TỪNG MÁY
 # Mỗi máy một dòng: mã máy, dấu =, rồi tên món. Nhiều món thì cách nhau bằng dấu phẩy.
