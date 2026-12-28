@@ -27,7 +27,7 @@ Khóa = bật
 # HD48QT = Hùng
 BKHUS7 = Cường pro max
 UMWNEH = QHD
-KPS2R4 = CQH
+L5QD4R = CQH
 # MỞ ĐỒ TRONG CỬA HÀNG CHO TỪNG MÁY
 # Mỗi máy một dòng: mã máy, dấu =, rồi tên món. Nhiều món thì cách nhau bằng dấu phẩy.
 # Tên món chép đúng như các bảng bên dưới: bàn, bộ bi, cơ, không gian, cơ thủ.
