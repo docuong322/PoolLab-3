@@ -124,7 +124,8 @@
     }
     if (what === 'code' && browse && !anyway) {
       page.innerHTML = wrap('<p>Thêm game vào màn hình chính, rồi mở từ <b>biểu tượng PoolLab 3</b> để lấy mã máy và chơi.</p>' + roomWords() + (ios ? '<ol><li>Bấm Chia sẻ ' + shareIcon + '. Không thấy thì bấm <b>⋯</b> trước.</li><li>Chọn <b>Thêm vào Màn hình chính</b>.</li><li>Bấm <b>Thêm</b>, rồi mở game từ biểu tượng.</li></ol>' : offer ? '' : '<ol><li>Bấm <b>⋮</b> ở góc trên.</li><li>Chọn <b>Thêm vào màn hình chính</b>, rồi <b>Cài đặt</b>.</li><li>Mở game từ biểu tượng.</li></ol>') + '<p id="doorSays"></p>',
-        offer ? key('doorAdd', 'Thêm vào màn hình chính', true) : '', ios ? '' : '<a id="doorHere">Mở từ biểu tượng vẫn thấy trang này</a>');
+        (offer ? key('doorAdd', 'Thêm vào màn hình chính', true) : '') + key('doorInfo', 'Xem hướng dẫn và bảng giá', !offer), ios ? '' : '<a id="doorHere">Mở từ biểu tượng vẫn thấy trang này</a>');
+      on('doorInfo', () => { const by = get('ref'); location.href = 'gioi-thieu.html' + (by ? '?gt=' + by : ''); });
       on('doorAdd', async () => { const o = offer; offer = null; o.prompt(); const c = await o.userChoice.catch(() => null); if (c?.outcome === 'accepted') say('Đang thêm… Xong thì mở PoolLab 3 từ màn hình chính để lấy mã.'); else show('code'); });
       on('doorHere', () => { anyway = true; show('code'); });
       return;
