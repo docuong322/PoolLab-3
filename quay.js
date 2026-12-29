@@ -33,11 +33,13 @@ globalThis.Quay = (() => {
   const talk = () => d.tel ? el('a', {className: 'secondary', href: 'https://zalo.me/' + d.tel.replace(/^\+/, ''), target: '_blank', rel: 'noopener'}, 'Nhắn Zalo ' + d.tel) : null;
   const button = (t, fn, main) => el('button', {className: main ? 'primary' : 'secondary', onclick: fn}, t);
 
+  // The owner looks at his bank himself and sleeps from 22 to 8, Vietnamese time.
+  const night = () => { const h = (new Date().getUTCHours() + 7) % 24; return h >= 22 || h < 8 ? el('p', {className: 'warn'}, 'Đang giờ nghỉ đêm (22h đến 8h). Mua bây giờ thường phải đợi đến sáng mới được mở.') : null; };
   function choose() {
     const own = d.state === 'own', full = d.packs.find(p => /tất cả/i.test(p.items)), list = own ? d.all ? [] : d.packs.filter(p => !d.have.includes(p.id)) : [{id: 'game', name: 'Cài game', price: d.game, items: 'Chơi mãi trên máy này, trả một lần. Đồ trong cửa hàng mua thêm sau.'}, {id: 'full', name: 'Cài game + mở hết', price: d.full, items: 'Chơi mãi, và mọi cơ, bàn, cơ thủ, không gian đều mở.' + (full && d.game + full.price > d.full ? ' Rẻ hơn mua sau ' + money(d.game + full.price - d.full) + '.' : '')}];
     if (!list.length) return [el('p', {}, 'Máy này đã mở hết mọi thứ. Không còn gì phải mua.')];
     const wide = own ? '' : ' two';
-    return [d.state === 'try' ? el('p', {}, 'Đang dùng thử, còn ' + span(d.left) + '.') : null,
+    return [night(), d.state === 'try' ? el('p', {}, 'Đang dùng thử, còn ' + span(d.left) + '.') : null,
       el('div', {className: 'goods' + wide}, list.map(p => el('button', {className: /tất cả/i.test(p.items) || p.id === 'full' ? 'best' : '', onclick: () => act({act: 'order', kind: p.id})}, el('b', {}, p.name), el('i', {}, money(p.price)), el('span', {}, /^tất cả$/i.test(p.items.trim()) ? 'Mọi cơ, bàn, cơ thủ, không gian, kể cả đồ thêm sau này.' : p.items.replaceAll('PoolLab ', ''))))),
       el('p', {className: 'dim'}, 'Giá cho 1 máy, trả một lần.')];
   }
@@ -48,7 +50,7 @@ globalThis.Quay = (() => {
   const span = ms => { const m = Math.max(1, Math.round(ms / 6e4)), h = Math.floor(m / 60); return h ? h + ' giờ' + (m % 60 ? ' ' + m % 60 + ' phút' : '') : m + ' phút'; };
   function pay() {
     const o = d.order, words = 'PL3 ' + code(), back = button('Chọn gói khác', () => act({act: 'drop'}));
-    if (o.state === 'sent') return [el('h2', {}, 'Đang chờ kiểm tra tiền'), el('p', {}, o.name + ', ' + money(o.price) + ', nội dung ' + words + '.'), el('p', {}, 'Chủ game xem tài khoản rồi mở. Mở xong là máy này tự dùng được, không cần làm gì thêm.'), el('div', {className: 'keys'}, talk())];
+    if (o.state === 'sent') return [el('h2', {}, 'Đang chờ kiểm tra tiền'), el('p', {}, o.name + ', ' + money(o.price) + ', nội dung ' + words + '.'), el('p', {}, 'Chủ game xem tài khoản rồi mở. Mở xong là máy này tự dùng được, không cần làm gì thêm.'), night(), el('div', {className: 'keys'}, talk())];
     if (!d.bank) return [el('h2', {}, o.name + ', ' + money(o.price)), el('p', {}, 'Chưa có tài khoản nhận tiền. Nhắn mã máy ' + nice(code()) + ' cho chủ game.'), el('div', {className: 'keys'}, talk(), back)];
     const pic = VietQR.picture(VietQR.text(d.bank.bin, d.bank.acc, o.price, words)); pic.setAttribute('role', 'img'); pic.setAttribute('aria-label', 'Mã QR chuyển khoản ' + money(o.price));
     const line = (t, v, c) => el('div', {}, el('dt', {}, t), el('dd', {}, v), c ? el('button', {className: 'copy', 'aria-label': 'Chép ' + t.toLowerCase(), onclick: () => copy(c, 'Đã chép ' + t.toLowerCase() + '.')}, 'Chép') : null);
@@ -57,7 +59,7 @@ globalThis.Quay = (() => {
       if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({files: [file]})) try { await navigator.share({files: [file]}); return; } catch (e) { if (e.name === 'AbortError') return; }
       const a = el('a', {href: URL.createObjectURL(blob), download: file.name}); page.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); say('Đã lưu ảnh QR. Mở app ngân hàng, chọn quét QR từ ảnh.');
     };
-    return [o.state === 'no' ? el('p', {className: 'warn'}, 'Chưa thấy tiền về tài khoản. Kiểm tra lại đã chuyển chưa, đúng số tiền và nội dung chưa.') : null,
+    return [night(), o.state === 'no' ? el('p', {className: 'warn'}, 'Chưa thấy tiền về tài khoản. Kiểm tra lại đã chuyển chưa, đúng số tiền và nội dung chưa.') : null,
       el('div', {className: 'pay'}, el('div', {className: 'pic'}, pic, button('Lưu ảnh QR', save)), el('div', {}, el('h2', {}, o.name), el('dl', {}, line('Số tiền', money(o.price), String(o.price)), line('Nội dung', words, words), line('Số tài khoản', d.bank.acc, d.bank.acc), line('Người nhận', [d.bank.holder, d.bank.name].filter(Boolean).join(', '))), el('p', {className: 'warn'}, 'Giữ đúng nội dung ', el('b', {}, words), '. Ghi nhầm hoặc thiếu thì phải xác minh lại, máy sẽ được mở chậm hơn.'),
         el('div', {className: 'keys'}, button(o.state === 'no' ? 'Báo chuyển lại' : 'Tôi đã chuyển khoản', () => act({act: 'sent'}), true), o.state === 'no' ? talk() : null, back))),
       el('p', {className: 'dim'}, 'Quét bằng app ngân hàng là điền sẵn hết.')];
