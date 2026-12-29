@@ -76,7 +76,10 @@
 
   const page = document.createElement('section'); page.id = 'door'; page.setAttribute('aria-live', 'polite');
   let playing = false;
+  // Reading and paying upright, playing lengthwise. Only an installed app may turn the screen; elsewhere this does nothing.
+  const turn_ = way => { try { screen.orientation.lock(way).catch(() => {}); } catch {} };
   function play() {
+    turn_('landscape');
     if (playing) return; playing = true;
     navigator.storage?.persist?.().catch(() => {});
     for (const src of scripts) { const s = document.createElement('script'); s.src = src; s.async = false; document.body.append(s); }
@@ -108,7 +111,7 @@
   const roomWords = () => { const c = clean(asked0.get('phong') || asked0.get('xem') || ''); return valid(c) ? '<p>Đã có game? Mở từ biểu tượng, chọn <b>Online</b>, nhập mã phòng <b>' + c.slice(0, 3) + ' ' + c.slice(3) + '</b>.</p>' : ''; };
   let shown = '';
   function show(what) {
-    shown = what; if (!page.isConnected) document.body.append(page);
+    shown = what; if (what === 'code') turn_('portrait'); if (!page.isConnected) document.body.append(page);
     if (what === 'wait') page.innerHTML = wrap('<p id="doorSays">Đang mở…</p>', '');
     if (what === 'code' && other && !anyway) {
       const to = ios ? 'Safari' : 'Chrome', room = roomWords();

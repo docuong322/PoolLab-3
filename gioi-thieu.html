@@ -74,6 +74,8 @@ details{margin-top:18px;border-top:1px solid #ffffff24}details+details{margin-to
 </main><footer>Tên và lối đánh của các cơ thủ là hư cấu. Trang này không đặt cookie theo dõi. Trong game, máy chủ lưu mã máy, loại máy, dấu mạng đã mã hóa, giờ mở game, giờ chơi, đơn mua và mã máy người mời.</footer>
 <script src="build.js"></script><script src="qr.js"></script><script src="quay.js"></script><script>
 (()=>{'use strict';
+// Opened from the installed game, which lies lengthwise: this page stands upright.
+try{screen.orientation.lock('portrait').catch(()=>{})}catch{}
 const $=i=>document.getElementById(i),el=(t,c,...k)=>{const e=document.createElement(t);if(c)e.className=c;e.append(...k.filter(v=>v||v===0));return e},money=v=>v%1000?v.toLocaleString('vi-VN')+'đ':v/1000+'k';
 // The invitation goes along into the game.
 const gt=(new URLSearchParams(location.search).get('gt')||'').toUpperCase();
