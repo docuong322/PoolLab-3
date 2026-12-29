@@ -40,6 +40,8 @@
   }
 
   const build = globalThis.PoolBuild || {}, open = !!build.open;
+  // What the owner opened for this phone alone, as the door was told (tools/web/cua.js).
+  let mineToo = {}; const gift = t => { mineToo = t ? parse('[Riêng từng máy]\nABCDEF = ' + String(t).replace(/[\r\n#]/g, ' ')).own.ABCDEF || {} : {}; };
   let text = '', list = {rules: {}, own: {}, bad: []}, told = null;
   const stored = k => { try { return JSON.parse(localStorage.getItem('poollab.' + k)); } catch { return null; } };
   const keep = (k, v) => { try { localStorage.setItem('poollab.' + k, JSON.stringify(v)); } catch {} };
@@ -49,16 +51,19 @@
   // The copy in the package counts until a newer one was read from the net.
   const last = stored('list'); use(last && last.build === build.stamp && last.text || build.list || '');
 
+  gift(stored('items'));
+
   globalThis.Locks = {
     code, parse, open,
     get bad() { return list.bad; },
     // {shut} may not be used at all, {price} costs that many coins, 0 is free.
     of(shelf, id) {
       if (open || always[shelf]?.includes(id)) return {price: 0};
-      const mine = list.own[code]; if (mine && (mine['*'] || mine[shelf + ':' + id])) return {price: 0};
+      const mine = list.own[code]; if (mine && (mine['*'] || mine[shelf + ':' + id]) || mineToo['*'] || mineToo[shelf + ':' + id]) return {price: 0};
       return list.rules[shelf]?.[id] || {price: shelves[shelf]?.[id]?.price || 0};
     },
     changed(fn) { told = fn; },
+    own(t) { gift(t); told?.(); },
     async refresh() {
       if (open || !/^http/.test(location.protocol)) return;
       try {

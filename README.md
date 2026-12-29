@@ -22,7 +22,7 @@ Một người vào **Online**, bấm **Tạo phòng** rồi **Gửi mã**. Ngư
 
 ## Ai được vào
 
-Mục `[Ai được vào]` trong [`tu-do.txt`](tu-do.txt) quyết định máy nào vào được. Khi ghi `Khóa = bật`, máy lạ chỉ thấy **Mã máy** của mình; thêm mã đó vào mục này thì máy đó tự mở. Trên điện thoại, mã chỉ hiện khi mở game từ biểu tượng ngoài màn hình chính. Xóa dòng mã đó thì máy bị khóa lại.
+Chủ game duyệt từng máy. Máy lạ chỉ thấy **Mã máy** của mình; gửi mã đó cho người đã đưa link, được duyệt xong thì game tự mở. Trên điện thoại, mã chỉ hiện khi mở game từ biểu tượng ngoài màn hình chính. Mỗi mã chỉ dùng được trên một máy.
 
 ## Bảng mở khóa
 
@@ -30,7 +30,7 @@ Mục `[Ai được vào]` trong [`tu-do.txt`](tu-do.txt) quyết định máy n
 
 ## Quyền riêng tư
 
-Không cần tài khoản, không có quảng cáo. Ván đấu, thiết lập và xu chỉ lưu trên máy của người chơi. Khi chơi online, tên tự đặt và các cú đánh được mã hóa bằng mã phòng rồi gửi qua máy chủ trung chuyển.
+Không cần tài khoản, không có quảng cáo. Ván đấu, thiết lập và xu chỉ lưu trên máy của người chơi. Để duyệt máy vào chơi, máy chủ của PoolLab lưu mã máy, loại máy, lúc mở game và thời gian chơi; tên tự đặt và điểm xếp hạng cũng nằm ở đó. Khi chơi online, tên tự đặt và các cú đánh được mã hóa bằng mã phòng rồi gửi qua máy chủ trung chuyển.
 
 ## Nguồn
 
