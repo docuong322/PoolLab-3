@@ -29,6 +29,10 @@ AT4C47 = Cường đẳng cấp
 UMWNEH = QHD
 L5QD4R = CQH
 GE587Z = Nguyễn Bảo Lâm
+3XNZNH = TLHAAAMNH
+
+
+
 # MỞ ĐỒ TRONG CỬA HÀNG CHO TỪNG MÁY
 # Mỗi máy một dòng: mã máy, dấu =, rồi tên món. Nhiều món thì cách nhau bằng dấu phẩy.
 # Tên món chép đúng như các bảng bên dưới: bàn, bộ bi, cơ, không gian, cơ thủ.
