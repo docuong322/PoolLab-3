@@ -22,3 +22,4 @@
 #door .quiet{padding:10px 4px;font-weight:500;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 @media (orientation:portrait) and (max-width:620px){#door .card{flex-direction:column;max-width:380px}#door button:not(.quiet){flex:1 1 40%}}
 #doorHere{text-decoration:underline;cursor:pointer;padding:10px;display:inline-block}
+

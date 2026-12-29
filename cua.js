@@ -10,7 +10,7 @@
   const scripts = document.currentScript.dataset.game.split(' '), hall = (globalThis.PoolBuild || {}).hall || '';
   const ABC = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', SIZE = 6, DAY = 86400e3, AWAY = 3 * DAY;
   const clean = s => s.toUpperCase().replace(/O/g, '0').replace(/[^0-9A-Z]/g, '').replace(/0/g, 'Q').replace(/[1I]/g, 'L');
-  let deaf = false;
+  let deaf = false, tel = '', odd = false;
   const get = k => { try { return JSON.parse(localStorage.getItem('poollab.' + k)); } catch { return null; } };
   const put = (k, v) => { try { if (v === null) localStorage.removeItem('poollab.' + k); else localStorage.setItem('poollab.' + k, JSON.stringify(v)); } catch { deaf = true; } };
   const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
@@ -36,6 +36,8 @@
   let code = get('device'), secret = get('rankkey');
   if (!isKey(secret)) { secret = cookie('poollab_khoa'); if (!isKey(secret)) secret = Array.from(crypto.getRandomValues(new Uint8Array(16)), v => v.toString(16).padStart(2, '0')).join(''); put('rankkey', secret); }
   if (!valid(code)) { code = alone && valid(may) && (!mays || mays === body) ? may : valid(cookie('poollab_ma')) ? cookie('poollab_ma') : random(); put('device', code); }
+  // Who invited: the link of the presenting page brings it. In Chrome the icon starts without it, so it is kept.
+  const gt = clean(asked0.get('gt') || ''); if (valid(gt) && gt !== code && !get('ref')) put('ref', gt);
   const note = () => { try { for (const [k, v] of [['poollab_ma', code], ['poollab_khoa', secret]]) document.cookie = k + '=' + v + ';max-age=34000000;path=' + location.pathname.replace(/[^/]*$/, '') + ';samesite=strict' + (location.protocol === 'https:' ? ';secure' : ''); } catch {} };
   note();
   function dress() {
@@ -58,10 +60,11 @@
     catch { return null; } finally { clearTimeout(late); }
   }
   async function verdict(again) {
-    const look = browse && !anyway && !known(), v = await ask('/cua', {look: look || undefined, ua});
+    const look = browse && !anyway && !known(), v = await ask('/cua', {look: look || undefined, ua, body, ref: get('ref') || undefined});
     if (!v || !['ok', 'wait', 'over', 'off', 'other'].includes(v.state)) return null;
     // This code belongs to another phone: take a new one.
     if (v.state === 'other') { put('door', null); if (again || look) return {state: 'wait'}; code = random(); put('device', code); note(); dress(); return verdict(true); }
+    tel = v.tel || ''; odd = !!v.sus;
     if (v.state === 'ok') {
       put('door', {code, t: Date.now(), until: v.until ? Date.now() + v.until : 0});
       const items = String(v.items || ''); if (items !== (get('items') || '')) { put('items', items || null); globalThis.Locks?.own(items); }
@@ -77,6 +80,7 @@
     if (playing) return; playing = true;
     navigator.storage?.persist?.().catch(() => {});
     for (const src of scripts) { const s = document.createElement('script'); s.src = src; s.async = false; document.body.append(s); }
+    globalThis.Quay?.close(); globalThis.Quay?.home();
     if (page.isConnected) { page.classList.add('gone'); setTimeout(() => page.remove(), 500); }
     // The owner may shut a phone at any time, and a trial comes to its end: then the door
     // closes at once, whatever is on the table.
@@ -85,6 +89,7 @@
       if (busy || document.hidden || Date.now() - last < 20e3) return; last = Date.now(); busy = true;
       try { const v = await verdict(); if (v ? v.state !== 'ok' : !still()) location.reload(); } finally { busy = false; }
     };
+    globalThis.askDoor = () => { last = 0; look(); };
     look(); setInterval(look, 120e3); document.addEventListener('visibilitychange', look);
   }
 
@@ -122,8 +127,10 @@
       return;
     }
     if (what === 'code') {
-      page.innerHTML = wrap('<p>' + (why === 'over' ? 'Đã hết thời gian dùng thử. Muốn chơi tiếp, gửi mã này cho người đã đưa link cho bạn.' : why === 'net' ? 'Chưa kiểm tra được máy này. Có mạng là game tự kiểm tra lại.' : why === 'off' ? 'Máy này đang bị khóa. Muốn chơi tiếp, gửi mã này cho người đã đưa link cho bạn.' : 'Máy này chưa được mời. Gửi mã cho người đã đưa link cho bạn. Được duyệt xong, game tự mở.') + '</p><small>Mã máy</small><strong id="doorMark">' + code.slice(0, 3) + ' ' + code.slice(3) + '</strong><p id="doorSays"></p>', key('doorSend', 'Gửi mã', true) + key('doorTry', 'Kiểm tra lại'),
+      page.innerHTML = wrap('<p>' + (why === 'over' ? 'Đã hết giờ dùng thử. Bấm <b>Mua</b> để chơi tiếp trên máy này.' : why === 'net' ? 'Chưa kiểm tra được máy này. Có mạng là game tự kiểm tra lại.' : why === 'off' ? 'Máy này đang bị khóa. Muốn chơi tiếp, gửi mã này cho người đã đưa link cho bạn.' : odd ? 'Máy này cần chủ game duyệt. Bấm <b>Nhắn chủ game</b> để gửi mã máy. Được duyệt xong, game tự mở.' : 'Máy này chưa được mở. Gửi mã cho người đã đưa link cho bạn. Được duyệt xong, game tự mở.') + '</p><small>Mã máy</small><strong id="doorMark">' + code.slice(0, 3) + ' ' + code.slice(3) + '</strong><p id="doorSays"></p>', (why === 'over' ? key('doorBuy', 'Mua', true) + key('doorInvite', 'Mời bạn') : '') + (odd ? key('doorTel', 'Nhắn chủ game', true) : '') + key('doorSend', 'Gửi mã', why !== 'over' && !odd) + (why === 'wait' ? key('doorBuy', 'Mua') : '') + key('doorTry', 'Kiểm tra lại'),
         '');
+      on('doorBuy', () => Quay.open('mua')); on('doorInvite', () => Quay.open('moi'));
+      on('doorTel', () => { location.href = 'gioi-thieu.html?ma=' + code + '#lienhe'; });
       if (deaf) say('Trình duyệt đang chặn lưu dữ liệu, hoặc đang ở tab ẩn danh. Hãy mở bằng tab thường rồi mới gửi mã.');
       on('doorSend', async () => {
         const text = 'Cho mình vào PoolLab 3 nhé. Mã máy: ' + code;
@@ -134,13 +141,13 @@
     }
   }
   const clock = () => new Date().toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'});
-  let busy = false, why = '', turn = 0;
+  let busy = false, why = '', said = '', turn = 0;
   async function check(asking) {
     if (playing || busy) return; busy = true;
     const v = await verdict(); busy = false;
     if (v?.state === 'ok') { say('Đã được duyệt, đang mở…'); play(); return; }
-    const now = v ? v.state : why || 'net'; if (shown === '' || shown === 'wait' || now !== why) { why = now; show('code'); }
-    if (shown === 'code' && !deaf && document.getElementById('doorTry')) say(v === null ? 'Chưa nối được máy chủ. Hãy kiểm tra mạng.' : asking ? 'Chưa được duyệt, kiểm tra lúc ' + clock() + '.' : document.getElementById('doorSays').textContent);
+    const now = v ? v.state : why || 'net'; if (shown === '' || shown === 'wait' || now !== why || said !== tel + odd) { why = now; said = tel + odd; show('code'); }
+    if (shown === 'code' && !deaf && document.getElementById('doorTry')) say(v === null ? 'Chưa nối được máy chủ. Hãy kiểm tra mạng.' : asking ? 'Chưa được mở, kiểm tra lúc ' + clock() + '.' : document.getElementById('doorSays').textContent);
   }
   // Let in before: straight to the table, also without a net. The hall is asked afterwards.
   if (still()) { play(); return; }

@@ -4,7 +4,9 @@
 
 Bi-a góc nhìn người thật. Đấu với máy, chơi hai người trên một máy, hoặc mời bạn bè bằng mã phòng.
 
-**Chơi ngay: https://docuong322.github.io/PoolLab-3/**
+**Giới thiệu, bảng giá, cách cài: https://docuong322.github.io/PoolLab-3/gioi-thieu.html**
+
+**Vào game: https://docuong322.github.io/PoolLab-3/**
 
 ## Cài lên máy
 
@@ -22,7 +24,7 @@ Một người vào **Online**, bấm **Tạo phòng** rồi **Gửi mã**. Ngư
 
 ## Ai được vào
 
-Chủ game duyệt từng máy. Máy lạ chỉ thấy **Mã máy** của mình; gửi mã đó cho người đã đưa link, được duyệt xong thì game tự mở. Trên điện thoại, mã chỉ hiện khi mở game từ biểu tượng ngoài màn hình chính. Mỗi mã chỉ dùng được trên một máy.
+Khi chủ game bật dùng thử, máy mới vào chơi được ngay trong số giờ ghi ở trang giới thiệu, mỗi máy một lần. Hết giờ thì bấm **Mua** để sang trang trả tiền. Các máy còn lại chủ game duyệt từng máy: máy lạ chỉ thấy **Mã máy** của mình; gửi mã đó cho người đã đưa link, được duyệt xong thì game tự mở. Trên điện thoại, mã chỉ hiện khi mở game từ biểu tượng ngoài màn hình chính. Mỗi mã chỉ dùng được trên một máy.
 
 ## Bảng mở khóa
 
@@ -30,7 +32,7 @@ Chủ game duyệt từng máy. Máy lạ chỉ thấy **Mã máy** của mình;
 
 ## Quyền riêng tư
 
-Không cần tài khoản, không có quảng cáo. Ván đấu, thiết lập và xu chỉ lưu trên máy của người chơi. Để duyệt máy vào chơi, máy chủ của PoolLab lưu mã máy, loại máy, lúc mở game và thời gian chơi; tên tự đặt và điểm xếp hạng cũng nằm ở đó. Khi chơi online, tên tự đặt và các cú đánh được mã hóa bằng mã phòng rồi gửi qua máy chủ trung chuyển.
+Không cần tài khoản, không có quảng cáo. Ván đấu, thiết lập và xu chỉ lưu trên máy của người chơi. Để duyệt máy vào chơi, máy chủ của PoolLab lưu mã máy, loại máy, dấu mạng đã mã hóa, lúc mở game, thời gian chơi, đơn mua và mã máy người mời; tên tự đặt và điểm xếp hạng cũng nằm ở đó. Khi chơi online, tên tự đặt và các cú đánh được mã hóa bằng mã phòng rồi gửi qua máy chủ trung chuyển.
 
 ## Nguồn
 

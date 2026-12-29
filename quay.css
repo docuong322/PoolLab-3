@@ -1,0 +1,21 @@
+/* Buying and inviting (quay.js), above the door and above the game. */
+#quay{position:fixed;inset:0;z-index:110;display:flex;flex-direction:column;background:#0b1613;color:var(--paper)}
+#quay header{flex:none;display:flex;align-items:center;gap:14px;padding:calc(var(--t) + 10px) calc(var(--r) + 16px) 10px calc(var(--l) + 16px);border-bottom:1px solid #ffffff1c}
+#quay header small{margin-left:auto;color:var(--muted);font-size:14px;white-space:nowrap}#quay header b{color:var(--gold);user-select:text;-webkit-user-select:text}
+#quay .seg{display:flex;gap:6px}#quay .seg button{min-height:42px;padding:8px 18px;border-radius:21px;border:1px solid #ffffff24;background:none;color:var(--paper);font-size:15.5px;white-space:nowrap}#quay .seg .selected{background:var(--gold);color:#17130a;border-color:var(--gold);font-weight:700}
+#quay .body{flex:1;overflow:auto;width:100%;max-width:820px;margin:0 auto;padding:16px calc(var(--r) + 18px) calc(var(--b) + 24px) calc(var(--l) + 18px)}
+#quay h2{margin:0 0 8px;font-size:21px}#quay p{margin:0 0 12px;font-size:15.5px;line-height:1.45;color:#e4e2da}#quay p.dim{color:var(--muted);font-size:14px}#quay .warn{padding:12px 14px;border-radius:12px;background:#ff8d6a22;color:#ffc4b0}
+#quay .goods{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:0 0 14px}
+#quay .goods button{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-content:start;padding:14px 16px;border-radius:14px;border:1px solid #ffffff2b;background:#ffffff0f;color:var(--paper);text-align:left}
+#quay .goods b{font-size:18px}#quay .goods i{font-style:normal;font-size:20px;font-weight:800;color:var(--gold)}#quay .goods span{grid-column:1/-1;font-size:14px;line-height:1.4;color:#c6cfca}#quay .goods .best{border:2px solid var(--gold)}
+#quay .ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 12px;font-size:15px}#quay .ref input{width:140px;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid #ffffff33;background:#ffffff12;color:var(--paper);font-size:16px;text-transform:uppercase}
+#quay .pay{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:start}#quay .pic{display:grid;gap:10px;width:min(250px,36vw)}#quay canvas{display:block;width:100%;border-radius:12px;background:#fff}
+#quay dl{margin:0 0 10px}#quay dl div{display:flex;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid #ffffff17}#quay dt{width:112px;flex:none;color:var(--muted);font-size:14px}#quay dd{flex:1;margin:0;font-size:16.5px;font-weight:700;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+#quay .copy{min-height:44px;padding:6px 10px;border:0;background:none;color:var(--gold);font-weight:700}
+#quay .keys{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}#quay .keys:empty{display:none}#quay .keys>*{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 18px;text-decoration:none}#quay a.secondary{border-radius:14px;color:var(--paper);background:#ffffff14;border:1px solid #ffffff2b}
+#quay .steps{list-style:none;margin:16px 0;padding:0}#quay .steps li{display:grid;grid-template-columns:128px 1fr;gap:12px;padding:11px 0;border-top:1px solid #ffffff17;font-size:15.5px;line-height:1.4}#quay .steps b{color:var(--gold)}
+#quaySays{position:sticky;bottom:0;margin:0!important;padding:11px 14px;border-radius:12px;background:#22332b;color:var(--gold)!important;font-weight:600}#quaySays:empty{display:none}
+@media (orientation:portrait) and (max-width:620px){#quay .pay{grid-template-columns:1fr}#quay .pic{width:min(270px,100%);margin:0 auto}#quay .keys>*{flex:1 1 44%}#quay header{gap:8px}#quay .seg button{padding:8px 13px}}
+#quayBar{position:absolute;left:calc(var(--l) + 20px);bottom:calc(var(--b) + 78px);z-index:3;display:flex;flex-wrap:wrap;gap:8px;max-width:calc(41% - 22px)}#home:has(#install:not([hidden])) #quayBar{bottom:calc(var(--b) + 142px)}#quayBar button{min-height:40px;padding:8px 15px;border-radius:20px;border:1px solid #ffffff2b;background:#0b1613e8;color:var(--paper);font-size:14px}#quayBar.trial #quayBuy{background:var(--gold);border-color:var(--gold);color:#17130a;font-weight:700}#quayBar [hidden]{display:none}
+#quay header strong{font-size:20px}
+#quay .pay+.dim{margin-top:14px}
