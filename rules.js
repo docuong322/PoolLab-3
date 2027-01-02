@@ -24,6 +24,8 @@
     ]},
     '9': {name: '9 bi', desc: 'Đánh phối hợp để ăn sớm bi 9', rules: [
       rotation, 'Thắng khi đưa bi 9 vào lỗ hợp lệ, kể cả khi phá hoặc đánh phối hợp. Bi 9 vào kèm lỗi hoặc ở cú push out sẽ được đặt lại.',
+      'Xếp bi: bi 1 ở đầu, bi 9 ở giữa, bi 2 ở cuối, các bi khác ngẫu nhiên.',
+      'Xếp thấp: bi 1 nằm trên điểm xếp. Bi cái đặt ở đâu sau vạch cũng được. Xếp cao: bi 9 nằm trên điểm xếp, bi cái phải đặt trong ô phá (break box), rộng khoảng 23 cm mỗi bên tính từ giữa bàn.',
       poolRule, homeRule, foulRule, pushRule, guardRule, 'Bản rút gọn không có luật thua sau ba lỗi liên tiếp.'
     ]},
     '10': {name: '10 bi', desc: 'Chạm số nhỏ trước, để bi 10 cuối cùng', rules: [
@@ -67,12 +69,13 @@
   const racks = {
     '6': [1,5,2,3,6,4],
     '8': [1,10,3,5,8,12,14,2,9,6,4,11,15,7,13],
-    '9': [1,3,6,4,9,5,7,2,8],
+    '9': [1,3,6,4,9,5,7,8,2],
     '10': [1,6,5,4,10,3,2,7,8,9]
   };
   const ball = (id,x,y) => ({id,x,y,vx:0,vy:0,out:false});
   // turn: who breaks. In carom each player keeps a ball, and the first one stands aside.
-  function rack(mode, turn = 0) {
+  // high: nine ball with the 9 on the foot spot instead of the 1, two rows further up the table.
+  function rack(mode, turn = 0, high = false) {
     if (isCarom(mode)) return [ball(0,250,turn ? 250 : 316), ball(1,250,turn ? 316 : 250), ball(2,750,250)];
     if (mode === 'practice') return [
       ball(0,240,250), ball(1,620,125), ball(2,455,360), ball(3,165,110),
@@ -82,7 +85,7 @@
     const balls = snooker ? [ball(0,167,195), ...spots.map(([x,y],i)=>ball(16+i,x,y))] : [ball(0,240,250)];
     const ids = snooker ? Array.from({length:15},(_,i)=>i+1) : racks[mode === 'chinese' ? '8' : mode];
     const d = 2 * Physics.r + 0.035;
-    const x0 = snooker ? 750 + d + 1 : 750;
+    const x0 = snooker ? 750 + d + 1 : mode === '9' && high ? 750 - 2*d*Math.sqrt(.75) : 750;
     for (let row=0, i=0; i < ids.length; row++) {
       const n = mode === '9' ? 3 - Math.abs(2-row) : row + 1;
       for (let j=0; j<n; j++)
@@ -91,8 +94,8 @@
     return balls.sort((a,b)=>a.id-b.id);
   }
   // calls: ten ball with called pockets. home: the break has to bring three balls home.
-  function start(mode, solo = true, turn = 0, {calls = false, home = false} = {}) {
-    const s = {mode,solo,balls:rack(mode,turn),turn,cueId:0,score:[0,0],groups:['',''],
+  function start(mode, solo = true, turn = 0, {calls = false, home = false, high = false} = {}) {
+    const s = {mode,solo,high:mode === '9' && !!high,balls:rack(mode,turn,high),turn,cueId:0,score:[0,0],groups:['',''],
       target:'',over:false,winner:null,inHand:false,opening:true,phase:mode === 'snooker' ? 'red' : '',
       calls:mode === '10' && !!calls, home:(mode === '9' || mode === '10') && !!home, call:null};
     refresh(s);
@@ -296,7 +299,7 @@
   function revive(s) {
     const own = Object.keys(info).find(mode=>mode===s?.mode), seat = v => v===1 ? 1 : 0;
     if (!own) return null;
-    const t = start(own,false,seat(s.turn),{calls:s.calls,home:s.home}), one = (v,list) => list.includes(v) ? v : list[0];
+    const t = start(own,false,seat(s.turn),{calls:s.calls,home:s.home,high:s.high}), one = (v,list) => list.includes(v) ? v : list[0];
     for (const b of t.balls) {
       const o = Array.isArray(s.balls) && s.balls.find(o=>o?.id===b.id);
       if (!o || !Number.isFinite(o.x) || !Number.isFinite(o.y)) return null;

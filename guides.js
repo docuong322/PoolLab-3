@@ -138,6 +138,9 @@
         if (zone === 'line') {
           const p = (a, b, c, d) => quad(a, b, c, d, width((a + c) / 2, (b + d) / 2) * 1.5, width((a + c) / 2, (b + d) / 2) * 1.5, GOLD, .7, .7);
           p(250, 2, 250, 498); p(2, 2, 250, 2); p(2, 498, 250, 498); p(2, 2, 2, 498);
+        } else if (zone === 'box') {
+          const p = (a, b, c, d) => quad(a, b, c, d, width((a + c) / 2, (b + d) / 2) * 1.5, width((a + c) / 2, (b + d) / 2) * 1.5, GOLD, .7, .7);
+          p(250, 160, 250, 340); p(2, 160, 250, 160); p(2, 340, 250, 340); p(2, 160, 2, 340);
         } else if (zone === 'D') {
           for (let i = 0; i < 24; i++) {
             const a = Math.PI / 2 + i * Math.PI / 24, b = a + Math.PI / 24;

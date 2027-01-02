@@ -7,7 +7,7 @@
   const PI = Math.PI, HALF = PI / 2, OUT = 49, BACK = 17, TOP = 19.6;
   const kit = createKit(T), rig = createRig(T);
   const cloths = {grey: '#8a8a8c', teal: '#17a091', blue: '#1f8fc4', pine: '#23894e', wine: '#a83a52'};
-  let renderer, scene, stage = null, gear, guides, hall, figures = [], seats = null, hints, layer, key = '', failed = false;
+  let renderer, scene, stage = null, gear, guides, hall, air = null, figures = [], seats = null, hints, layer, key = '', failed = false;
 
   // Contour of the hole in the rails: straight edges and a round bay per pocket.
   function opening(edge, grow, inward) {
@@ -36,7 +36,7 @@
   }
   // Rubber cushion with a real nose. Ends are cut along the physical jaws.
   function cushion(a, b, da, db) {
-    const profile = [[-BACK - 1, TOP - .5], [-1.6, 16.9], [-.3, 15.6], [0, 14.3], [-1.4, 12.6], [-8, 0]];
+    const profile = [[-BACK - 1, 0], [-BACK - 1, TOP - .5], [-1.6, 16.9], [-.3, 15.6], [0, 14.3], [-1.4, 12.6], [-8, 0]];
     const P = [], N = [];
     const at = ([d, y], end) => new T.Vector3(end ? b + db * d / 14 : a + da * d / -14, y, d);
     const tri = (...v) => {
@@ -118,62 +118,21 @@
     });
     base.add(new T.Mesh(cover, felt));
 
-    const wood = kit.batch(), rubber = kit.batch(n => .17 + .55 * Math.max(0, n.y) ** 1.5 + .05 * Math.abs(n.x)), sights = kit.batch();
-    const top = new T.Shape(outline(rounded(OUT, 34)));
-    top.holes.push(new T.Path(outline(hole ? opening(BACK, 1.6, false) : opening(BACK))));
-    wood.add(kit.slab(top, -8, TOP, 1.4), look.top);
-    // The apron is a hollow frame: one looks past it down into the pockets.
-    const apron = new T.Shape(outline(rounded(OUT - 2, 33)));
-    apron.holes.push(new T.Path(outline(rounded(OUT - 7, 28))));
-    wood.add(kit.slab(apron, -76, -8.2, 1), look.side);
-    wood.add(kit.slab(new T.Shape(outline(rounded(-70, 20))), -120, -76, 0), '#070708');
-    for (const x of [150, 850]) for (const z of [105, 395]) {
-      wood.box(74, 180, 74, look.leg, x, -206, z); wood.box(96, 10, 96, look.leg, x, -293, z);
-    }
-    if (look.metal && hole) {
-      // Castings on the outer corners.
-      const cap = new T.CylinderGeometry(35.6, 35.6, 24, 20, 1, true, 0, HALF);
-      for (const [x, z, turn] of [[1000 + OUT - 34, 500 + OUT - 34, 0], [1000 + OUT - 34, -OUT + 34, HALF], [-OUT + 34, -OUT + 34, PI], [-OUT + 34, 500 + OUT - 34, -HALF]])
-        wood.add(cap, look.metal, x, 5, z, turn);
-    }
+    const rubber = kit.batch(n => .17 + .55 * Math.max(0, n.y) ** 1.5 + .05 * Math.abs(n.x));
+    // Rails, apron, legs, castings and pocket leathers (bench.js).
+    const body = createBody(T, kit, {look, name, mode, hole: hole ? opening(BACK, 1.6, false) : opening(BACK)});
+    base.add(body.mesh); air = body.air;
     const s = Physics.side, cut = 17.9, mid = 4.2; // the facings as they are cut on a real table
     for (const [x, z, turn, len] of [[0, 0, 0, 1000], [1000, 0, -HALF, 500], [1000, 500, PI, 1000], [0, 500, HALF, 500]]) {
       const pieces = !hole ? [[0, len, -14, -14]] : len === 1000 ? [[hole, 500 - s, -cut, -mid], [500 + s, len - hole, -mid, -cut]] : [[hole, len - hole, -cut, -cut]];
       for (const [a, b, da, db] of pieces) rubber.add(cushion(a, b, da, db), cloths[cloth] || cloths.grey, x, 0, z, turn);
-      const c = Math.cos(turn), n = Math.sin(turn);
-      for (let i = 125; i < len; i += 125) {
-        if (i === 500 && hole) continue;
-        sights.box(7.4, .5, 3.6, look.sight, x + i * c - 33 * n, TOP + .1, z - i * n - 33 * c, turn);
-      }
     }
-    const black = new T.MeshPhongMaterial({vertexColors: true, specular: look.gloss ? 0x6a6a70 : 0x2a2a2c, shininess: look.gloss ? 60 : 26});
-    if (look.grain) {
-      // Fibres that run along each rail, under the lacquer.
-      const fibre = kit.paint(1024, 256, c => {
-        c.fillStyle = '#b4b4b4'; c.fillRect(0, 0, 1024, 256);
-        for (let i = 0; i < 1500; i++) {
-          const y = Math.random() * 256, x = Math.random() * 1024, l = 80 + Math.random() * 420, d = Math.random() < .62;
-          c.strokeStyle = d ? 'rgba(20,10,4,' + (.05 + Math.random() * .22) + ')' : 'rgba(255,240,220,' + (.04 + Math.random() * .14) + ')'; c.lineWidth = .5 + Math.random() * 1.7;
-          for (const o of [0, -1024]) { c.beginPath(); c.moveTo(x + o, y); c.bezierCurveTo(x + o + l * .3, y + 3, x + o + l * .7, y - 3, x + o + l, y + 1); c.stroke(); }
-        }
-      }, {repeat: true, aniso: 8});
-      black.onBeforeCompile = s => {
-        s.uniforms.fibre = {value: fibre};
-        s.vertexShader = 'varying vec3 spot;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nspot = position;');
-        s.fragmentShader = 'uniform sampler2D fibre; varying vec3 spot;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-          vec2 off = abs(spot.xz-vec2(500.,250.))-vec2(500.,250.);
-          vec2 way = off.y > off.x ? vec2(spot.x,spot.z+spot.y) : vec2(spot.z,spot.x+spot.y);
-          diffuseColor.rgb *= .42+1.05*texture2D(fibre,way/vec2(760.,120.)).r;`);
-      };
-      black.userData.fibre = fibre;
-    }
-    base.add(new T.Mesh(wood.geometry(), black), new T.Mesh(rubber.geometry(), new T.MeshBasicMaterial({vertexColors: true})),
-      new T.Mesh(sights.geometry(), new T.MeshBasicMaterial({vertexColors: true})));
+    base.add(new T.Mesh(rubber.geometry(), new T.MeshBasicMaterial({vertexColors: true})));
 
     const pit = kit.batch(), lip = kit.batch();
     Physics.holes.forEach((h, i) => {
-      pit.add(new T.CylinderGeometry(h.r + .2, h.r - 2.6, 72, 40, 1, true), '#141110', h.x, -36, h.y);
-      pit.add(new T.CircleGeometry(h.r + 3, 32).rotateX(-HALF), '#050404', h.x, -70, h.y);
+      pit.add(new T.CylinderGeometry(h.r + .2, h.r - 2.6, body.deep, 40, 1, true), '#141110', h.x, -body.deep / 2, h.y);
+      pit.add(new T.CircleGeometry(h.r - 2.2, 40).rotateX(-HALF), '#141110', h.x, -body.deep, h.y);
       const a = [-3 * PI / 4, -HALF, -PI / 4, 3 * PI / 4, HALF, PI / 4][i], open = Math.acos(Math.max(-1, Math.min(1, (BACK - h.d) / (h.r + 1.6)))), span = 2 * (h.mid ? open : HALF / 2 + open);
       // The edge of the slate with the cloth pulled over it, on the side of the bed.
       pit.add(new T.CylinderGeometry(h.r, h.r - .4, 6, 40, 1, true, HALF - a + span / 2, 2 * PI - span), '#' + color.clone().multiplyScalar(.34).getHexString(), h.x, -3.05, h.y);
@@ -186,13 +145,14 @@
       base.add(new T.Mesh(lip.geometry(), new T.MeshPhongMaterial({vertexColors: true, specular: 0x333333, shininess: 14})));
     }
     const badge = kit.paint(512, 128, c => {
-      c.fillStyle = '#e9e8e2'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = body.plate.hue || '#e9e8e2'; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.font = '900 74px "sans-serif-condensed","Arial Narrow",Arial,sans-serif'; c.fillText(name.toUpperCase(), 256, 68, 480);
     });
-    const plate = new T.MeshBasicMaterial({map: badge, transparent: true, opacity: .2, depthWrite: false});
-    for (const [x, z, turn] of [[500, -OUT - .4, PI], [500, 500 + OUT + .4, 0], [-OUT - .4, 250, -HALF], [1000 + OUT + .4, 250, HALF]]) {
-      const m = new T.Mesh(new T.PlaneGeometry(150, 37), plate);
-      m.position.set(x, -42, z); m.rotation.y = turn; base.add(m);
+    const plate = new T.MeshBasicMaterial({map: badge, transparent: true, opacity: body.plate.hue ? .9 : .5, depthWrite: false}), {o: far, y: high, tilt} = body.plate;
+    for (const [x, z, turn] of [[500, -far, PI], [500, 500 + far, 0], [-far, 250, -HALF], [1000 + far, 250, HALF]]) {
+      if (body.ends && x === 500) continue;
+      const m = new T.Mesh(new T.PlaneGeometry(132, 33).rotateX(tilt), plate);
+      m.position.set(x, high, z); m.rotation.y = turn; base.add(m);
     }
     base.updateMatrixWorld(true);
     base.traverse(n => { n.matrixAutoUpdate = false; });
@@ -385,7 +345,7 @@
   // The shop shows one thing at a time (stage.js).
   function display(s, o) {
     if (!stage) part('stage', '', () => { stage = createStage(T, scene, gear); });
-    const cam = rig.cam, who = o.stage.kind === 'people' ? o.people?.[0] : null; gear.air(airNow());
+    const cam = rig.cam, who = o.stage.kind === 'people' ? o.people?.[0] : null; gear.air(airNow()); air?.(airNow()); air?.(airNow());
     let busy = stage.update(o.stage, cam, o.dt);
     figures.forEach((f, i) => { const p = i ? null : who; if (p) { f.set(p.who, p.name); f.room(airNow()); } busy = f.update({...p, show: !!p && f.who === p.who, dt: o.dt, eye: {x: 9e4, y: 0, z: 0}, line: null, ball: p?.look, other: null}) || busy; });
     const held = figures[0].visible && o.stage.zoom < 1.5 ? [{...figures[0].cue, club: who.club}] : [];
@@ -412,7 +372,7 @@
       busy = f.update({pace: o.pace, ...p, show: !!p && f.who === p.who, dt: o.dt, line, goal: line && p.to != null ? gear.line(o.cueAt || cue, s, {...o, shot: {...o.shot, angle: p.to}}) : null, seats: p?.sits ? seats : null, slot: i, sees, eye: cam, clear: !!outside(), aim: rig.yaw, ball: o.follow || cue, other: figures[1 - i]}) || busy;
       if (f.visible) held.push({...f.cue, turn: p.turn, club: p.club, what: p.what});
     });
-    gear.air(airNow());
+    gear.air(airNow()); air?.(airNow());
     busy = gear.update(s, o, rig.cam, held) || busy;
     guides.update(o, rig.cam);
     hall.view(rig.cam, outside());

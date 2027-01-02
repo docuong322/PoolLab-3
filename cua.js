@@ -7,7 +7,7 @@
 (() => {
   'use strict';
   if (!document.getElementById('oldWeb').hidden) return;
-  const scripts = document.currentScript.dataset.game.split(' '), hall = (globalThis.PoolBuild || {}).hall || '';
+  const scripts = document.currentScript.dataset.game.split(' '), hall = (globalThis.PoolBuild || {}).hall || '', home = (globalThis.PoolBuild || {}).home || 'gioi-thieu.html';
   const ABC = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', SIZE = 6, DAY = 86400e3, AWAY = 3 * DAY;
   const clean = s => s.toUpperCase().replace(/O/g, '0').replace(/[^0-9A-Z]/g, '').replace(/0/g, 'Q').replace(/[1I]/g, 'L');
   let deaf = false, tel = '', odd = false;
@@ -24,6 +24,15 @@
   let anyway = false, offer = null;
   addEventListener('beforeinstallprompt', e => { if (playing) return; e.preventDefault(); offer = e; if (shown === 'code') show('code'); });
   addEventListener('appinstalled', () => { offer = null; say('Đã thêm xong. Đóng trang này rồi mở PoolLab 3 từ màn hình chính để lấy mã.'); });
+  // From the old address of the game: first unpack what this phone had there, then start anew with it.
+  const nha = new URLSearchParams(location.search).get('nha');
+  if (Doi.good(nha) && get('nha') !== nha && !(get('door') && !browse)) {
+    const box = document.createElement('section'); box.id = 'door'; box.innerHTML = '<div class="card"><img src="icon/icon-192.png" alt="" width="76" height="76"><div><h1>PoolLab 3</h1><p>Đang chuyển mã máy và đồ của bạn sang địa chỉ mới…</p></div></div>'; document.body.append(box);
+    const go = async () => {
+      const r = await Doi.arrive(hall, nha); if (r === 'net') { box.querySelector('p').textContent = 'Chưa nối được máy chủ. Kiểm tra mạng, game tự thử lại.'; setTimeout(go, 5000); return; }
+      put('nha', nha); location.reload();
+    }; go(); return;
+  }
   // The same code as in locks.js, and the same key as in ranks.js. Both stay as they are for
   // as long as the phone keeps them, whatever the owner does. The home screen of an iPhone
   // has a store of its own: the address brings it the code ("may"), and body, what this
@@ -41,7 +50,7 @@
   const note = () => { try { for (const [k, v] of [['poollab_ma', code], ['poollab_khoa', secret]]) document.cookie = k + '=' + v + ';max-age=34000000;path=' + location.pathname.replace(/[^/]*$/, '') + ';samesite=strict' + (location.protocol === 'https:' ? ';secure' : ''); } catch {} };
   note();
   function dress() {
-    const q = new URLSearchParams(location.search); q.delete('may');
+    const q = new URLSearchParams(location.search); q.delete('may'); if (alone || !ios) q.delete('nha');
     if (ios && !alone) q.set('may', code + '.' + body);
     const to = location.pathname + (String(q) ? '?' + q : '') + location.hash;
     if (to !== location.pathname + location.search + location.hash) try { history.replaceState(history.state, '', to); } catch {}
@@ -108,14 +117,13 @@
   // Out of a chat app, straight into Chrome.
   const leap = () => { const q = new URLSearchParams(location.search); const to = location.origin + location.pathname + '?' + q; location.href = 'intent://' + to.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(to) + ';end'; };
   // Who comes with an invitation to a room and has the game already.
-  const roomWords = () => { const c = clean(asked0.get('phong') || asked0.get('xem') || ''); return valid(c) ? '<p>Đã có game? Mở từ biểu tượng, chọn <b>Online</b>, nhập mã phòng <b>' + c.slice(0, 3) + ' ' + c.slice(3) + '</b>.</p>' : ''; };
   let shown = '';
   function show(what) {
     shown = what; if (what === 'code') turn_('portrait'); if (!page.isConnected) document.body.append(page);
     if (what === 'wait') page.innerHTML = wrap('<p id="doorSays">Đang mở…</p>', '');
     if (what === 'code' && other && !anyway) {
-      const to = ios ? 'Safari' : 'Chrome', room = roomWords();
-      page.innerHTML = wrap('<p>' + (inside ? 'Bạn đang mở trong ứng dụng nhắn tin. ' : '') + 'Hãy mở game bằng <b>' + to + '</b> để cài và chơi.</p>' + room + '<p id="doorSays">' + (ios ? (inside ? 'Bấm <b>⋯</b> hoặc nút chia sẻ ở góc màn hình, chọn <b>Mở bằng Safari</b>. Không thấy thì chép link rồi dán vào Safari.' : 'Chép link rồi dán vào Safari.') : '') + '</p>',
+      const to = ios ? 'Safari' : 'Chrome';
+      page.innerHTML = wrap('<p>' + (inside ? 'Bạn đang mở trong ứng dụng nhắn tin. ' : '') + 'Hãy mở game bằng <b>' + to + '</b> để cài và chơi.</p>' + '<p id="doorSays">' + (ios ? (inside ? 'Bấm <b>⋯</b> hoặc nút chia sẻ ở góc màn hình, chọn <b>Mở bằng Safari</b>. Không thấy thì chép link rồi dán vào Safari.' : 'Chép link rồi dán vào Safari.') : '') + '</p>',
         (ios ? '' : key('doorOut', 'Mở bằng Chrome', true)) + key('doorLink', 'Chép link', ios), !ios && !inside ? '<a id="doorHere">Máy không có Chrome</a>' : '');
       on('doorOut', leap);
       on('doorLink', async () => { const q = new URLSearchParams(location.search); q.delete('may'); const link = location.origin + location.pathname + (String(q) ? '?' + q : ''); say(await copy(link) ? 'Đã chép link. Mở ' + to + ' rồi dán vào ô địa chỉ.' : link); });
@@ -123,18 +131,18 @@
       return;
     }
     if (what === 'code' && browse && !anyway) {
-      page.innerHTML = wrap('<p>Thêm game vào màn hình chính, rồi mở từ <b>biểu tượng PoolLab 3</b> để lấy mã máy và chơi.</p>' + roomWords() + (ios ? '<ol><li>Bấm Chia sẻ ' + shareIcon + '. Không thấy thì bấm <b>⋯</b> trước.</li><li>Chọn <b>Thêm vào Màn hình chính</b>.</li><li>Bấm <b>Thêm</b>, rồi mở game từ biểu tượng.</li></ol>' : offer ? '' : '<ol><li>Bấm <b>⋮</b> ở góc trên.</li><li>Chọn <b>Thêm vào màn hình chính</b>, rồi <b>Cài đặt</b>.</li><li>Mở game từ biểu tượng.</li></ol>') + '<p id="doorSays"></p>',
+      page.innerHTML = wrap('<p>Thêm game vào màn hình chính, rồi mở từ <b>biểu tượng PoolLab 3</b> để lấy mã máy và chơi.</p>' + (ios ? '<ol><li>Bấm Chia sẻ ' + shareIcon + '. Không thấy thì bấm <b>⋯</b> trước.</li><li>Chọn <b>Thêm vào Màn hình chính</b>.</li><li>Bấm <b>Thêm</b>, rồi mở game từ biểu tượng.</li></ol>' : offer ? '' : '<ol><li>Bấm <b>⋮</b> ở góc trên.</li><li>Chọn <b>Thêm vào màn hình chính</b>, rồi <b>Cài đặt</b>.</li><li>Mở game từ biểu tượng.</li></ol>') + '<p id="doorSays"></p>',
         (offer ? key('doorAdd', 'Thêm vào màn hình chính', true) : '') + key('doorInfo', 'Xem hướng dẫn và bảng giá', !offer), ios ? '' : '<a id="doorHere">Mở từ biểu tượng vẫn thấy trang này</a>');
-      on('doorInfo', () => { const by = get('ref'); location.href = 'gioi-thieu.html' + (by ? '?gt=' + by : ''); });
+      on('doorInfo', () => { const by = get('ref'); location.href = home + (by ? '?gt=' + by : ''); });
       on('doorAdd', async () => { const o = offer; offer = null; o.prompt(); const c = await o.userChoice.catch(() => null); if (c?.outcome === 'accepted') say('Đang thêm… Xong thì mở PoolLab 3 từ màn hình chính để lấy mã.'); else show('code'); });
-      on('doorHere', () => { anyway = true; show('code'); });
+      on('doorHere', () => { anyway = true; show('code'); check(true); });
       return;
     }
     if (what === 'code') {
       page.innerHTML = wrap('<p>' + (why === 'over' ? 'Đã hết giờ dùng thử. Bấm <b>Mua</b> để chơi tiếp trên máy này.' : why === 'net' ? 'Chưa kiểm tra được máy này. Có mạng là game tự kiểm tra lại.' : why === 'off' ? 'Máy này đang bị khóa. Muốn chơi tiếp, gửi mã này cho người đã đưa link cho bạn.' : odd ? 'Máy này cần chủ game duyệt. Bấm <b>Nhắn chủ game</b> để gửi mã máy. Được duyệt xong, game tự mở.' : 'Máy này chưa được mở. Gửi mã cho người đã đưa link cho bạn. Được duyệt xong, game tự mở.') + '</p><small>Mã máy</small><strong id="doorMark">' + code.slice(0, 3) + ' ' + code.slice(3) + '</strong><p id="doorSays"></p>', (why === 'over' ? key('doorBuy', 'Mua', true) + key('doorInvite', 'Mời bạn') : '') + (odd ? key('doorTel', 'Nhắn chủ game', true) : '') + key('doorSend', 'Gửi mã', why !== 'over' && !odd) + (why === 'wait' ? key('doorBuy', 'Mua') : '') + key('doorTry', 'Kiểm tra lại'),
         '');
       on('doorBuy', () => Quay.open('mua')); on('doorInvite', () => Quay.open('moi'));
-      on('doorTel', () => { location.href = 'gioi-thieu.html?ma=' + code + '#lienhe'; });
+      on('doorTel', () => { location.href = home + '?ma=' + code + '#lienhe'; });
       if (deaf) say('Trình duyệt đang chặn lưu dữ liệu, hoặc đang ở tab ẩn danh. Hãy mở bằng tab thường rồi mới gửi mã.');
       on('doorSend', async () => {
         const text = 'Cho mình vào PoolLab 3 nhé. Mã máy: ' + code;
@@ -147,14 +155,16 @@
   const clock = () => new Date().toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'});
   let busy = false, why = '', said = '', turn = 0;
   async function check(asking) {
-    if (playing || busy) return; busy = true;
+    if (playing || busy || moving && !anyway) return; busy = true;
     const v = await verdict(); busy = false;
     if (v?.state === 'ok') { say('Đã được duyệt, đang mở…'); play(); return; }
     const now = v ? v.state : why || 'net'; if (shown === '' || shown === 'wait' || now !== why || said !== tel + odd) { why = now; said = tel + odd; show('code'); }
     if (shown === 'code' && !deaf && document.getElementById('doorTry')) say(v === null ? 'Chưa nối được máy chủ. Hãy kiểm tra mạng.' : asking ? 'Chưa được mở, kiểm tra lúc ' + clock() + '.' : document.getElementById('doorSays').textContent);
   }
   // Let in before: straight to the table, also without a net. The hall is asked afterwards.
-  if (still()) { play(); return; }
+  // Just come from the old address in a browser: first onto the home screen.
+  const moving = browse && Doi.good(nha);
+  if (moving) show('code'); else if (still()) { play(); return; }
   setTimeout(() => { if (!playing && !shown) show('wait'); }, 250);
   check(true);
   // Every ten seconds at first, while the owner has the code before him; later less often.

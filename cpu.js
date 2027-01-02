@@ -90,7 +90,7 @@
   // Breaks that open the rack and keep the cue ball, found by trying some hundreds
   // of each: place behind the line, angle off the head ball, force, height.
   const breaks = {
-    '9': [230.2, 231.4, .0026, .98, .22], home: [152.2, 77.7, -.0152, .822, .2935], '10': [241.9, 140.1, -.0035, .97, -.12], '8': [212.2, 179.9, .0112, .975, -.03],
+    '9': [189.8, 146.5, .0154, .964, -.33], home: [151.1, 164.8, -.0177, .975, .186], high: [186.6, 221.8, .0008, .982, -.262], highHome: [247.4, 198.6, .0031, .996, .08], '10': [241.9, 140.1, -.0035, .97, -.12], '8': [212.2, 179.9, .0112, .975, -.03],
     '6': [241.5, 165.1, .0002, .87, -.05], chinese: [242.6, 196.3, .0123, .836, .02]
   };
   // Levels of saves made before there were ranks.
@@ -148,8 +148,8 @@
     if (mode === 'carom' || mode === 'three') return yield* carom();
     if (state.opening && !state.inHand) {
       if (mode === 'snooker') return played(shot(.0306, .952));
-      const head = targets.reduce((a, b) => b.x < a.x ? b : a), known = breaks[mode === '9' && state.home ? 'home' : mode];
-      if (rank.aim > .0032 || !known) return played(shot(direction(cue, head) + (mode === '9' ? state.home ? -.016 : .009 : mode === '10' ? -.014 : -.007), rank.aim > .005 ? .82 : .95, 0, 0, rank.aim > .005 ? 'play' : 'break'));
+      const head = targets.reduce((a, b) => b.x < a.x ? b : a), known = breaks[mode === '9' ? state.high ? state.home ? 'highHome' : 'high' : state.home ? 'home' : '9' : mode];
+      if (rank.aim > .0032 || !known) return played(shot(direction(cue, head) + (mode === '9' ? state.high ? .003 : state.home ? -.016 : .009 : mode === '10' ? -.014 : -.007), rank.aim > .005 ? .82 : .95, 0, 0, rank.aim > .005 ? 'play' : 'break'));
       const [x, y, off, power, sy] = known, place = {x, y};
       return {...played(shot(direction(place, head) + off, power, 0, sy, 'break')), place};
     }

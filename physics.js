@@ -26,7 +26,7 @@
   // Gravity in table units, rebound from the slate, height that clears a cushion.
   const G = 3862, BED = .5, CLEAR = 13;
   // How hard and how cleanly each cue strikes.
-  const cues = {play: {force: 1, spin: 1}, break: {force: 1.16, spin: .55}, jump: {force: 1, spin: .5}, masse: {force: 1, spin: 1}};
+  const cues = {play: {force: 1.06, spin: 1}, break: {force: 1.16, spin: .55}, jump: {force: 1, spin: .5}, masse: {force: 1, spin: 1}};
   // Two phones must compute the same shot to the last bit. Browsers may round
   // Math.sin and Math.exp differently, so these use only + - * / which never do.
   // x ** 2 is a call of pow, which engines round in different ways; a product is not.
@@ -47,6 +47,8 @@
   function configure(mode = '8', make = null) {
     let rc, rs, dc, ds;
     ({r, corner, side, rc, rs, dc, ds, slide, roll, rebound, grip, jaw: jawCut, facing} = {...(profiles[mode] || profiles.pool), ...make});
+    // Worsted cloth as it lies in a hall, not fresh out of the box: a touch slower than new.
+    roll *= corner ? 1.5 : 1.3;
     diameter = r * 2;
     diameter2 = diameter * diameter;
     pockets = [];
@@ -174,7 +176,8 @@
     }
     if (rolling > 0) {
       const speed2 = b.vx*b.vx + b.vy*b.vy;
-      const scale = speed2 < 1 ? 0 : Math.max(0, 1 - (roll+AIR*speed2)*rolling/Math.sqrt(speed2));
+      const speed1 = Math.sqrt(speed2), slow = speed1 < 60 ? 18*(1-speed1/60) : 0; // a ball about to stop settles into the nap
+      const scale = speed2 < 2 ? 0 : Math.max(0, 1 - (roll+slow+AIR*speed2)*rolling/speed1);
       b.rx = b.vx *= scale;
       b.ry = b.vy *= scale;
     }

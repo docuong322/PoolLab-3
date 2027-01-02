@@ -46,7 +46,7 @@ const clone=v=>JSON.parse(JSON.stringify(v)), limit=clamp;
 const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y),towards=(p,q)=>Math.atan2(q.y-p.y,q.x-p.x);
 function get(k,fallback){try{return JSON.parse(localStorage.getItem('poollab.'+k))??fallback}catch{return fallback}}
 function put(k,v){try{localStorage.setItem('poollab.'+k,JSON.stringify(v))}catch{}}
-const pref=Object.assign({name:'',names:['Cơ thủ 1','Cơ thủ 2'],race:3,breaks:'alt',sound:true,guide:true,cloth:'auto',speed:1,calls:true,home:true,level:'normal',stroke:'real',sense:'normal',invert:false,graphics:'auto',crouch:'low',chalk:true,pace:1,mode:'',foe:'son',avatar:'toi',called:{},ways:{}},get('prefs2',{}));
+const pref=Object.assign({name:'',names:['Cơ thủ 1','Cơ thủ 2'],race:3,breaks:'alt',sound:true,guide:true,cloth:'auto',speed:1,calls:true,home:true,high:true,level:'normal',stroke:'real',sense:'normal',invert:false,graphics:'auto',crouch:'low',chalk:true,pace:1,mode:'',foe:'son',avatar:'toi',called:{},ways:{}},get('prefs2',{}));
 if(!(pref.cloth in Table.cloths))pref.cloth='auto';
 for(const k of['foe','avatar'])pref[k]=globalThis.PoolBuild?.moved?.[pref[k]]||pref[k];
 if(!(pref.foe in Catalog.people))pref.foe='son';if(!(pref.avatar in Catalog.people))pref.avatar='toi';
@@ -54,6 +54,7 @@ if(!(pref.foe in Catalog.people))pref.foe='son';if(!(pref.avatar in Catalog.peop
 if(!pref.own){pref.own=true;if(pref.avatar==='dang')pref.avatar='toi'}
 // Players got other names and codes in 2.12; the test build brings a list of the old ones.
 for(const [a,b] of Object.entries(globalThis.PoolBuild?.moved||{}))for(const k of['called','ways'])if(a in pref[k]){pref[k][b]??=pref[k][a];delete pref[k][a]}
+for(const k of['ref','racks','wear'])delete pref[k];
 const savePrefs=()=>put('prefs2',pref);
 const APP=Object.assign({name:'PoolLab',version:'2.19.1',site:''},globalThis.PoolBuild),WEB=/^http/.test(location.protocol);
 const updateWeb=WEB?'Hãy cập nhật iOS hoặc trình duyệt':'Hãy cập nhật “Android System WebView” trên CH Play';
@@ -65,7 +66,7 @@ const rankTag=v=>v==='cn'?'Pro':'Hạng '+levelName[v];
 const types=['8','9','10','6','snooker','chinese','carom','three'];
 // A match is a race to so many racks. won and first count by seat; me is my seat,
 // which is 1 only for the guest of an online room.
-const newRace=o=>Object.assign({game:0,to:1,won:[0,0],rack:1,first:0,open:0,alt:true,level:'e',style:'even',temper:'calm',likes:[],foe:'son',guide:true,calls:false,home:false,done:false,gain:0,table:null},o);
+const newRace=o=>Object.assign({game:0,to:1,won:[0,0],rack:1,first:0,open:0,alt:true,level:'e',style:'even',temper:'calm',likes:[],foe:'son',guide:true,calls:false,home:false,high:false,done:false,gain:0,table:null},o);
 let race=newRace(),me=0,net=null;
 let state,kind='cpu',shot,history=[],count=0,li=-1,lesson=null,show=true,editing=false,report=null,botAt=0,demo=false;
 let saving=null; // while a film goes to the gallery
@@ -131,7 +132,7 @@ const shotNames={play:'Bắn thường',break:'Phá bi',jump:'Nhảy bi',masse:'
 // The strokes with a raised cue, and its slope in radians as the solver wants it.
 const tilted=(k=shot.kind)=>k==='jump'||k==='masse',slopeOf=(s=shot,c=cue())=>+PoolStick.steep(c,s).toFixed(4);
 // Where the cue ball may stand for the break: behind the line, or in the D.
-const zone=()=>!state.opening||!Physics.corner||lesson||state.mode==='practice'?'':state.mode==='snooker'?'D':'line';
+const zone=()=>!state.opening||!Physics.corner||lesson||state.mode==='practice'?'':state.mode==='snooker'?'D':state.high?'box':'line';
 const stock=()=>isPool()&&zone()?'break':'play';
 // In the practice room every ball may be moved before every shot, from where one stands:
 // the cue ball at once, the others after a short press, so that aiming never moves them.
@@ -169,7 +170,7 @@ const bag=createBag({get,put,ico,openBox,close,notice,bind,bell,
   if(what==='table'||what==='arena'||what==='balls'){layout();refresh()}else request()
  },
  tryOut(what,item){
-  if(live()){bag.endTrial();notice('Đang đấu online nên chưa thử được.');return}
+  if(live()){bag.endTrial();notice('Đang đấu hai máy nên chưa thử được.');return}
   if(what==='break')loadMatch('9','solo');else loadMatch('practice','practice');
   if(what==='jump'){shot.kind='jump';raised=false;rig.nod(0);refresh()}
   notice('Đang dùng thử '+item.name+'.',3200)
@@ -252,7 +253,7 @@ function refresh(){
  }else{
   const lost=kind==='net'&&(!net||net.link.state!=='live'),clock=kind==='net'&&!lost&&!state.over&&!report&&!swinging()?' · '+Math.ceil(timeLeft())+' s':'';
   const sub=lost?'Mất kết nối, đang nối lại…':state.over?race.done||race.to===1?'Hết trận':'Hết ván':report||swinging()?'Đang đánh':away()?watching()?nameOf(state.turn)+' đang ngắm':shared()?'Đối thủ ngắm':nameOf(1-me)+' đang ngắm':state.inHand?'Kéo bi cái để đặt':shared()?'Lượt bạn':state.target;
-  board(person(me,1)+'<div class="mode'+(shared()?' both':'')+'"><button id="pick">'+label(state.mode)+(race.to>1?' · Chạm '+race.to:'')+ico('down')+'</button><small>'+sub+clock+fans()+'</small>'+(shared()?rowOf():'')+'</div>'+person(1-me,2),()=>bind('pick',()=>live()?roomInfo():matches()))
+  board(person(me,1)+'<div class="mode'+(shared()?' both':'')+'"><button id="pick">'+label(state.mode)+(race.to>1?' · Chạm '+race.to:'')+ico('down')+'</button><small>'+sub+clock+'</small>'+(shared()?rowOf():'')+'</div>'+person(1-me,2),()=>bind('pick',()=>live()?roomInfo():matches()))
  }
  tray();
  $('legend').hidden=!state.solo||!show||editing||!!report||!!film||pendingLesson;
@@ -365,7 +366,7 @@ function loadMatch(m='8',type='cpu',rules={}){
  if(net&&type!=='net')hangUp();
  if(type!=='practice'&&type!=='solo')bag.endTrial();
  kind=type;if(type!=='net')me=0;
- race=newRace({to:pref.race,alt:pref.breaks==='alt',...dealt(),guide:pref.guide,calls:pref.calls,home:pref.home,...rules});
+ race=newRace({to:pref.race,alt:pref.breaks==='alt',...dealt(),guide:pref.guide,calls:pref.calls,home:pref.home,high:pref.high,...rules});
  if(type==='practice'||type==='solo')race.to=1;
  rackUp(m)
 }
@@ -385,13 +386,14 @@ function rackUp(m){
   shot.angle=towards(cue(),{x:b.x-2*Physics.r*Math.cos(a),y:b.y-2*Physics.r*Math.sin(a)})}
  else if(m==='snooker')shot.angle=.051;
  else if(!Physics.corner)shot.angle=towards(cue(),idBall(2))+.02;
+ leaveHome();
  botStart();enter();refresh();save();hint();startClock()
 }
 function hint(){
  if(!away())setTimeout(()=>{
   if(home||away())return;
   if(roams()&&!get('roamed',false)){put('roamed',true);notice('Kéo bi cái để đặt chỗ khác. Bi mục tiêu thì giữ ngón tay một chút rồi kéo.',6500);return}
-  if(get('hinted',false)){if(zone()&&!state.solo)notice(zone()==='D'?'Kéo bi cái để đặt trong vòng chữ D.':'Kéo bi cái để đặt sau vạch.',4200);return}
+  if(get('hinted',false)){if(zone()&&!state.solo)notice(zone()==='D'?'Kéo bi cái để đặt trong vòng chữ D.':zone()==='box'?'Xếp cao: kéo bi cái để đặt trong ô phá.':'Kéo bi cái để đặt sau vạch.',4200);return}
   put('hinted',true);
   notice(pref.stroke==='real'?'Vuốt ngang để ngắm. Kéo cơ xuống rồi đẩy lên để đánh.':'Vuốt ngang để ngắm. Kéo cơ xuống rồi thả ra để đánh.',5200)
  },900)
@@ -410,7 +412,8 @@ function moveBall(b,p){
 }
 function putBall(b,x,y){
  const r=Physics.r,where=b===cue()&&!editing&&!state.inHand&&kind!=='practice'?zone():'';
- if(where==='line')x=Math.min(x,250);
+ if(where==='line'||where==='box')x=Math.min(x,250);
+ if(where==='box')y=limit(y,160,340);
  else if(where==='D'){x=Math.min(x,207);const l=Math.hypot(x-207,y-250);if(l>81){x=207+(x-207)*81/l;y=250+(y-250)*81/l}}
  if(Physics.pockets.some(h=>Math.hypot(x-h.x,y-h.y)<h.r+5))return;
  if(state.balls.some(o=>o!==b&&!o.out&&Math.hypot(x-o.x,y-o.y)<2*r+.2))return;
@@ -692,7 +695,7 @@ function settle(){
   // Of two players looked on at, the next one may have been heard first.
   const at=watching()?net.queue.findIndex(q=>q[0]==='end'):0,word=net?.queue[at];
   if(word?.[0]==='end'){net.queue.splice(at,1);unwire(word[1].b);event={...event,...verdict(word[1].ev)}}
-  else if(!net?.orphan){if(watching()){net.stuck||=performance.now();if(performance.now()-net.stuck>7000)catchUp()}return}
+  else if(!net?.orphan){return}
   if(net)net.orphan=false,net.stuck=0;if(watching())net.pose=net.idle=null
  }else if(kind==='net')net?.link.send('end',{b:wire(state.balls),ev:outcome(event)});
  report=null;struck=null;riseAt=0;
@@ -725,7 +728,7 @@ function settle(){
  refresh();save();
  if(state.over)endScreen(res);
  if(net?.owes)share();
- exhibit();drain()
+ drain()
 }
 /* Watching shots again: the same blow on the same balls gives the same picture, slow
    or fast and from another side. film.list holds the shots to be shown: the last one,
@@ -932,7 +935,7 @@ function loop(t){
  const easing=Table.render(displayed,{people:cast(held),pace,reach:held2?0:mark&&!mark.out?distance(cue(),mark):near?.far||0,target:shape?.ghost&&idBall(shape.targetId)||null,dt,frameMs:!saving&&(busy||lastTick)?ms:0,prediction:aidsOn()?shape:null,lesson:film?null:lesson,called:film||home?null:state.call&&!state.call.push&&(away()||report||swinging())?state.call.pocket??null:aiming&&saying()&&state.calls&&!plea.push?plea.pocket:null,show,shot:film?film.rec.shot:level||live()&&away()&&!swinging()&&!report&&net.pose?.flat?{...shot,flat:true}:shot,aiming,edit:editing,rolling:!!(film?film.report:report),
   club:film?film.rec.item:held?last?.item:clubOf(),gap:REST+(film?film.pull:stroke.pull),cueAt:film?film.struck:struck,training:state.solo,trail:film?film.trail:show?trail:null,
   cueShow:tools&&(bot||film||rig.mode!=='walk')?1:0,armShow:tools&&!bot&&!film&&!chalk.t&&rig.mode==='aim'?1:0,
-  chalk:chalk.t,place:busyNow()||editing?null:drag?.type==='ball'&&drag.moved?{x:drag.ball.x,y:drag.ball.y,zone:state.inHand||drag.ball!==cue()?'':zone()}:drag?.type==='ball'||(state.inHand||zone())&&!cue().out?{x:(drag?.ball||cue()).x,y:(drag?.ball||cue()).y,zone:''}:null,
+  chalk:chalk.t,place:busyNow()||editing?null:drag?.type==='ball'&&drag.moved?{x:drag.ball.x,y:drag.ball.y,zone:state.inHand||drag.ball!==cue()?'':zone()}:drag?.type==='ball'||(state.inHand||zone())&&!cue().out?{x:(drag?.ball||cue()).x,y:(drag?.ball||cue()).y,zone:zone()==='box'?'box':''}:null,
   align:rig.mode==='aim'&&!bot&&!report&&!film?1-smooth(.26,.72,rig.head):1,
   follow:report&&white&&!white.out?white:null,focus:white&&!white.out?white:null,hidden:near,
   illegal:!lesson&&aiming&&shape?.targetId!=null&&!Rules.legalIds(state).includes(shape.targetId)});
@@ -1022,7 +1025,7 @@ function confirmBox(title,msg,text,action){
 const settings0=()=>({to:race.to,alt:race.alt,level:race.level,style:race.style,temper:race.temper,likes:race.likes,foe:race.foe,guide:race.guide});
 function restart(){
  if(lesson){loadLesson(li);return}
- if(kind==='net'){if(state.over){if(race.done&&net?.rank)endScreen({message:'',seen:true});else ready()}else roomInfo();return}
+ if(kind==='net'){if(state.over){ready()}else roomInfo();return}
  if(state.over){nextRack();return}
  if(!count&&!report&&race.rack===1){loadMatch(state.mode,kind,settings0());return}
  confirmBox('Đánh lại từ đầu?',race.to>1?'Trận chạm '+race.to+' hiện tại sẽ bắt đầu lại từ 0 – 0.':'Ván hiện tại sẽ kết thúc. Bạn sẽ bắt đầu lại từ thế khai cuộc.','Đánh lại',()=>loadMatch(state.mode,kind,settings0()))
@@ -1033,7 +1036,6 @@ function tally(){
  if(state.solo){race.gain=bag.earn(kind==='solo'&&w===0&&!state.placed?bag.reward('solo',state.mode):0);return}
  if(w!==null)race.won[w]++;
  race.done=w!==null&&race.won[w]>=race.to;
- if(race.done&&live()&&net.rank)rankSay(net.rank,w===me);
  if(kind==='local')gain=bag.reward('local');
  else{
   const worth=bag.reward(kind==='net'?'net':race.level,state.mode);
@@ -1052,14 +1054,14 @@ function again(res){
 }
 function endScreen(res){
  if(watching()){endSeen(res);return}
- const w=state.winner,more=!state.solo&&!race.done,ranked=race.done&&live()&&!!net.rank,verb=(more&&race.to>1?' thắng ván '+race.rack:race.to>1?' thắng trận':' thắng')+'!';
+ const w=state.winner,more=!state.solo&&!race.done,verb=(more&&race.to>1?' thắng ván '+race.rack:race.to>1?' thắng trận':' thắng')+'!';
  const msg=w===null?'Hòa điểm':state.solo?(w?'Chưa thắng':'Hoàn thành!'):nameOf(w)+verb;
  if(!res.seen&&(w===me||kind==='local'))bell('win',800);
  res.seen=true;
  openBox(msg,(state.solo?'':race.to>1?'<div class="tally"><span>'+nameOf(me)+'</span><b>'+race.won[me]+' – '+race.won[1-me]+'</b><span>'+nameOf(1-me)+'</span></div>':'')+
-  '<p>'+res.message+'</p><div class="note">'+label(state.mode)+(race.to>1?' · Chạm '+race.to:'')+' · '+count+' cú'+(shared()?'':state.solo?' · '+state.score[0]+' điểm':race.to>1?'':' · '+state.score[me]+' – '+state.score[1-me])+(race.gain?'<span class="gain">+'+bag.coins(race.gain)+'</span>':'')+'</div>'+rankNote(race.done&&live()&&net.rank)+
-  '<div class="actions">'+(more?'':'<button id="change" class="secondary">'+(kind==='net'?'Rời phòng':'Đổi trận')+'</button>')+'<button id="seen" class="secondary">Xem lại</button><button class="primary" id="again">'+(more?'Ván tiếp theo':state.solo?'Ván mới':ranked?'Tìm trận mới':'Đấu lại')+'</button></div>','','end');
- bind('again',()=>ranked?(leave(),findFoe()):kind==='net'?ready():nextRack());if(!more)bind('change',()=>{if(kind==='net')leave();else matches(state.solo)});
+  '<p>'+res.message+'</p><div class="note">'+label(state.mode)+(race.to>1?' · Chạm '+race.to:'')+' · '+count+' cú'+(shared()?'':state.solo?' · '+state.score[0]+' điểm':race.to>1?'':' · '+state.score[me]+' – '+state.score[1-me])+(race.gain?'<span class="gain">+'+bag.coins(race.gain)+'</span>':'')+'</div>'+
+  '<div class="actions">'+(more?'':'<button id="change" class="secondary">'+(kind==='net'?'Rời trận':'Đổi trận')+'</button>')+'<button id="seen" class="secondary">Xem lại</button><button class="primary" id="again">'+(more?'Ván tiếp theo':state.solo?'Ván mới':'Đấu lại')+'</button></div>','','end');
+ bind('again',()=>kind==='net'?ready():nextRack());if(!more)bind('change',()=>{if(kind==='net')leave();else matches(state.solo)});
  $('seen').hidden=!last;bind('seen',()=>again(res));
  if(kind==='net'&&net?.mine)waitNote()
 }
@@ -1076,29 +1078,29 @@ const short={8:'8 bi',9:'9 bi',10:'10 bi',6:'6 bi',snooker:'Snooker',chinese:'He
 const token=m=>Number(m)?ballTag(+m):m==='chinese'?ballTag(8):m==='practice'?'<span class="num">'+ico('target')+'</span>':'<span class="ball" style="--color:'+(m==='snooker'?'#e5222b':m==='three'?'#f7ae12':'#fffdf2')+'"></span>';
 const chips=(list,m,k)=>'<div class="modes">'+list.map(v=>'<button data-'+k+'="'+v+'" class="'+(v===m?'selected':'')+'">'+token(v)+'<span>'+short[v]+'</span></button>').join('')+'</div>';
 const gearRow=()=>'<div class="gearRow">'+[['table','Bàn'],['arena','Không gian'],['balls','Bộ bi'],['play','Cơ']].map(([k,n])=>'<button data-gear="'+k+'"><small>'+n+'</small><b>'+bag.item(k).name+'</b></button>').join('')+'</div>';
-const whos={cpu:'Đấu với máy',local:'Hai người',net:'Online',train:'Luyện tập'};
-const tabsOf=who=>'<div class="seg tabs">'+Object.entries(whos).map(([k,v])=>'<button data-who="'+k+'" class="'+(k===who?'selected':'')+'">'+v+'</button>').join('')+'</div>';
+const whos={cpu:'Đấu với máy',local:'Hai người',net:'Hai máy',train:'Luyện tập'};
+const tabsOf=who=>'<div class="seg tabs">'+Object.entries(whos).filter(([k])=>k!=='net'||Relay.able()).map(([k,v])=>'<button data-who="'+k+'" class="'+(k===who?'selected':'')+'">'+v+'</button>').join('')+'</div>';
 const lastMode=()=>types.includes(pref.mode)?pref.mode:types.includes(state?.mode)?state.mode:'9';
 const terms=(m=lastMode())=>label(m)+' · '+called(pref.foe)+' ('+rankTag(dealt().level)+') · '+races[pref.race]+(m==='10'?pref.calls?' · chỉ lỗ':' · không chỉ lỗ':'')+' · '+(pref.guide?'có':'không')+' đường ngắm';
 function matches(training=false,current=null){
  if(training){practise();return}
  if(!lesson&&!home)save();
- let {m=lastMode(),player=kind==='local'||kind==='net'?kind:'cpu',level=pref.level,to=pref.race,alt=pref.breaks,guide=pref.guide,calls=pref.calls,home:kitchen=pref.home,foe=pref.foe}=current||{},side=Catalog.people[foe].group;
- const again=()=>matches(false,{m,player,level,to,alt,guide,calls,home:kitchen,foe});
+ let {m=lastMode(),player=kind==='local'||kind==='net'?kind:'cpu',level=pref.level,to=pref.race,alt=pref.breaks,guide=pref.guide,calls=pref.calls,home:kitchen=pref.home,high=pref.high,foe=pref.foe}=current||{},side=Catalog.people[foe].group;
+ const again=()=>matches(false,{m,player,level,to,alt,guide,calls,home:kitchen,high,foe});
  const faces=()=>Object.entries(Catalog.people).filter(([,p])=>p.group===side).map(([k,p])=>'<button data-foe="'+k+'" class="'+(k===foe?'selected':'')+(bag.shut('people',k)?' shut':'')+'"><img src="shop/face-'+k+'.jpg" alt="" loading="lazy">'+bag.badge('people',k)+'<b>'+called(k)+'</b><small>'+(p.league==='pro'?rankTag(p.level):'Tự chọn hạng')+'</small></button>').join('');
  openBox('Trận mới',tabsOf(player)+chips(types,m,'variant')+'<div class="sheet"><div>'+
  '<div id="forLocal" class="fields">'+field('n0','Cơ thủ 1',pref.names[0])+field('n1','Cơ thủ 2',pref.names[1])+'</div>'+
- '<div id="forNet">'+(Ranks.on?'<div class="actions hall"><button class="primary" id="find">Tìm người lạ</button><button class="secondary" id="board">Bảng xếp hạng</button></div><h3>Chơi với bạn bè</h3>':'')+'<div class="fields room">'+field('nick','Tên của bạn',pref.name)+'<label class="field"><span>Có mã phòng?</span><span class="join"><input id="code" maxlength="'+Relay.size+'" placeholder="Nhập mã" enterkeyhint="go" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="secondary" id="enter">Vào</button><button class="secondary" id="peek">Xem</button></span></label></div><p id="codeNote" hidden></p><p><small>Chưa có mã thì bấm Tạo phòng rồi gửi mã cho người kia. Bấm Xem để xem trực tiếp hai người đang đánh trong phòng đó.</small></p></div>'+
+ '<div id="forNet"><div class="fields">'+field('nick','Tên của bạn',pref.name)+'</div><p><small>Hai máy ngồi cạnh nhau, chung một Wi-Fi hoặc một máy phát Wi-Fi cho máy kia. Không cần mạng Internet. Một người bấm Tạo bàn, người kia bấm Quét mã.</small></p></div>'+
  '<h3>Số ván</h3>'+buttons({1:'1',3:'3',4:'4',5:'5',7:'7',9:'9'},String(to),'race')+'<p><small id="raceInfo"></small></p>'+
- '<h3>Đường ngắm</h3>'+buttons({yes:'Hai bên đều có',no:'Hai bên đều không'},guide?'yes':'no','line')+'<div id="forTen"><h3>Chỉ lỗ</h3>'+buttons({yes:'Có chỉ lỗ',no:'Không cần'},calls?'yes':'no','calls')+'</div><div id="forNine"><h3>Phá đủ bếp</h3>'+buttons({yes:'Cần đủ 3 bi',no:'Không cần'},kitchen?'yes':'no','kitchen')+'<p><small>Đủ khi có 3 bi vào lỗ hoặc về chạm vạch bếp sau cú phá.</small></p></div><div id="who"><h3>Phá bi</h3>'+buttons({alt:'Luân phiên',winner:'Thắng thì phá'},alt,'breaks')+'</div></div><div>'+
+ '<h3>Đường ngắm</h3>'+buttons({yes:'Hai bên đều có',no:'Hai bên đều không'},guide?'yes':'no','line')+'<div id="forTen"><h3>Chỉ lỗ</h3>'+buttons({yes:'Có chỉ lỗ',no:'Không cần'},calls?'yes':'no','calls')+'</div><div id="forRack"><h3>Cách xếp 9 bi</h3>'+buttons({low:'Xếp thấp',high:'Xếp cao'},high?'high':'low','rack9')+'<p><small id="rackInfo"></small></p></div><div id="forNine"><h3>Phá đủ bếp</h3>'+buttons({yes:'Cần đủ 3 bi',no:'Không cần'},kitchen?'yes':'no','kitchen')+'<p><small>Đủ khi có 3 bi vào lỗ hoặc về chạm vạch bếp sau cú phá.</small></p></div><div id="who"><h3>Phá bi</h3>'+buttons({alt:'Luân phiên',winner:'Thắng thì phá'},alt,'breaks')+'</div></div><div>'+
  '<div id="forCpu"><h3>Đối thủ</h3>'+buttons(Catalog.groups,side,'side')+'<div class="foes" id="foes"></div><p class="note" id="rankInfo"></p>'+field('foeName','Tên hiện trong trận và trên áo',called(foe),22)+'<div id="ownLevel"><h3>Hạng</h3>'+buttons(levelName,level,'difficulty')+'</div><div id="ways"></div></div>'+'<h3>Đồ đang dùng</h3>'+gearRow()+'</div></div>'+
- '<div class="actions"><button class="secondary" id="rules">Luật chơi</button><button class="primary" id="start">Bắt đầu</button></div>','setup');
- const keep=()=>{pref.names=[tidy($('n0').value,'Cơ thủ 1'),tidy($('n1').value,'Cơ thủ 2')];pref.name=tidy($('nick').value);pref.mode=m;pref.level=level;pref.race=+to;pref.breaks=alt;pref.guide=guide;pref.calls=calls;pref.home=kitchen;pref.foe=foe;rename();savePrefs()};
+ '<div class="actions"><button class="secondary" id="rules">Luật chơi</button><button class="secondary" id="enter" hidden>Quét mã</button><button class="primary" id="start">Bắt đầu</button></div>','setup');
+ const keep=()=>{pref.names=[tidy($('n0').value,'Cơ thủ 1'),tidy($('n1').value,'Cơ thủ 2')];pref.name=tidy($('nick').value);pref.mode=m;pref.level=level;pref.race=+to;pref.breaks=alt;pref.guide=guide;pref.calls=calls;pref.home=kitchen;pref.high=high;pref.foe=foe;rename();savePrefs()};
  const rename=()=>{const v=tidy($('foeName').value,'',22);if(v&&v!==Catalog.people[foe].name)pref.called[foe]=v;else delete pref.called[foe]};
  const show=()=>{
   $('forCpu').hidden=player!=='cpu';$('forLocal').hidden=player!=='local';$('forNet').hidden=player!=='net';$('who').hidden=+to<2;
-  $('start').textContent=player==='net'?'Tạo phòng':'Bắt đầu';
-  $('forTen').hidden=m!=='10';$('forNine').hidden=m!=='10'&&m!=='9';const p=Catalog.people[foe],lv=p.league==='pro'?p.level:level;$('ownLevel').hidden=p.league==='pro';
+  $('start').textContent=player==='net'?'Tạo bàn':'Bắt đầu';$('enter').hidden=player!=='net';
+  $('forTen').hidden=m!=='10';$('forRack').hidden=m!=='9';$('rackInfo').textContent=high?'Bi 9 nằm trên điểm xếp, cả khối nhích lên trên. Bi cái phải đặt trong ô phá (break box).':'Bi 1 nằm trên điểm xếp. Bi cái đặt ở đâu sau vạch cũng được.';$('forNine').hidden=m!=='10'&&m!=='9';const p=Catalog.people[foe],lv=p.league==='pro'?p.level:level;$('ownLevel').hidden=p.league==='pro';
   $('rankInfo').innerHTML=p.info+' <b>'+(lv==='cn'?'':'Hạng ')+levelName[lv]+'.</b> '+(p.league==='pro'?'':CPU.ranks[lv].info+' ')+'Thắng một ván được '+bag.coins(bag.reward(lv,m));
   $('raceInfo').textContent=+to<2?'Đánh một ván.':'Ai thắng '+to+' ván trước là thắng trận.'
  };
@@ -1111,20 +1113,19 @@ function matches(training=false,current=null){
   for(const el of dialog.querySelectorAll('[data-like]'))el.onclick=()=>{const k=el.dataset.like;put({likes:Object.keys(CPU.likings).filter(q=>q===k?!w.likes.includes(q):w.likes.includes(q))})};
   if(own)bind('natural',()=>{delete pref.ways[foe];savePrefs();ways()})
  };
- const line=()=>{$('foes').innerHTML=faces();$('foes').scrollLeft=0;options('foe',v=>{if(!bag.has('people',v)){for(const b of dialog.querySelectorAll('[data-foe]'))b.classList.toggle('selected',b.dataset.foe===foe);$('rankInfo').innerHTML='<b>'+called(v)+(bag.shut('people',v)?' chưa mở.</b> Muốn mở, gửi mã máy <b class="mark">'+Locks.code+'</b> cho chủ game.':' chưa vào đội của bạn.</b> Mời bằng xu trong Cửa hàng, mục Cơ thủ.');return}rename();const old=dialog.querySelector('[data-foe="'+foe+'"] b');if(old)old.textContent=called(foe);foe=v;$('foeName').value=called(foe);show();ways()});dialog.querySelector('.foes .selected')?.scrollIntoView({block:'nearest',inline:'center'})};
+ const line=()=>{$('foes').innerHTML=faces();$('foes').scrollLeft=0;options('foe',v=>{if(!bag.has('people',v)){for(const b of dialog.querySelectorAll('[data-foe]'))b.classList.toggle('selected',b.dataset.foe===foe);$('rankInfo').innerHTML='<b>'+called(v)+(bag.shut('people',v)?' chưa mở.</b> Muốn mở, gửi mã máy <b class="mark">'+Locks.code+'</b> cho chủ game.':' chưa vào đội của bạn.</b> Mời bằng xu trong Cửa hàng, mục Cơ thủ.');return}rename();const old=dialog.querySelector('[data-foe="'+foe+'"] b');if(old)old.textContent=called(foe);foe=v;$('foeName').value=called(foe);show();ways()});dialog.querySelector('#foes .selected')?.scrollIntoView({block:'nearest',inline:'center'})};
  show();ways();line();
  options('side',v=>{side=v;line()});
  options('who',v=>{keep();if(v==='train')practise();else{player=v;again()}});
  options('variant',v=>{m=v;show()});options('difficulty',v=>{level=v;show()});options('line',v=>guide=v==='yes');
- options('calls',v=>calls=v==='yes');options('kitchen',v=>kitchen=v==='yes');
+ options('calls',v=>calls=v==='yes');options('rack9',v=>{high=v==='high';show()});options('kitchen',v=>kitchen=v==='yes');
  $('foeName').onchange=()=>{rename();const b=dialog.querySelector('[data-foe="'+foe+'"] b');if(b)b.textContent=called(foe)};
  options('race',v=>{to=+v;show()});options('breaks',v=>alt=v);
  options('gear',k=>{keep();bag.shop(k,again)});
- if(Ranks.on){bind('find',()=>{keep();findFoe()});bind('board',()=>{keep();standings(again)})}
  bind('rules',()=>{keep();rules(m,again)});
- bind('start',()=>{keep();if(player==='net')openRoom(m);else loadMatch(m,player)});
- bind('enter',()=>{keep();joinRoom($('code').value)});bind('peek',()=>{keep();watchRoom($('code').value)});$('code').oninput=()=>{const c=$('code');c.value=c.value.toUpperCase()};
- dialog.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();e.target.blur();if(e.target.id==='code')$('enter').click()}}
+ bind('start',()=>{keep();if(player==='net')meet(true);else loadMatch(m,player)});
+ bind('enter',()=>{keep();meet(false)});
+ dialog.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();e.target.blur()}}
 }
 // Practice starts with a single tap.
 function practise(){
@@ -1179,7 +1180,7 @@ function feedback(res){
  bind('next',()=>{if(demo)loadLesson(li);else if(!res.success)loadLesson(li,shot);else if(li+1<Academy.lessons.length)teach(li+1);else academy()})
 }
 function mainMenu(){
- const list=live()?[['home0','play',watching()?'Xem tiếp':'Đánh tiếp','Quay lại bàn'],['m1','online',watching()?'Đang xem trực tiếp':'Trận online',watching()?'Tỉ số, mời thêm người, thôi xem':'Tỉ số, người xem, rời trận'],['m7','shop','Cửa hàng','Cơ, bàn, bi, không gian'],['m4','book','Luật chơi','Cách chơi và điều khiển'],['m6','settings','Cài đặt','Điều khiển, hình, tiếng']]:
+ const list=live()?[['home0','play',watching()?'Xem tiếp':'Đánh tiếp','Quay lại bàn'],['m1','online','Trận hai máy','Tỉ số, nối lại, rời trận'],['m7','shop','Cửa hàng','Cơ, bàn, bi, không gian'],['m4','book','Luật chơi','Cách chơi và điều khiển'],['m6','settings','Cài đặt','Điều khiển, hình, tiếng']]:
   [['home0','play','Đánh tiếp','Quay lại bàn'],['home1','home','Màn hình chính','Ván đang chơi được giữ lại'],['m1','target','Đổi trận','Thể loại, đối thủ, luật trận'],['m5','reload',lesson?'Thử lại':'Đánh lại','Bắt đầu lại từ đầu'],['m7','shop','Cửa hàng','Cơ, bàn, bi, không gian'],['m8','film','Xem lại','Highlight, cả ván, cả trận'],['m6','settings','Cài đặt','Điều khiển, hình, tiếng'],['m4','book',lesson?'Bài học':'Luật chơi','Cách chơi và điều khiển']];
  openBox('PoolLab '+bag.coins(),'<div class="choices">'+list
   .map(([id,i,a,b])=>'<button class="choice" id="'+id+'"><span class="num">'+ico(i)+'</span><span><b>'+a+'</b><small>'+b+'</small></span></button>').join('')+'</div>');
@@ -1215,11 +1216,11 @@ function settings(at=page){
  options('cloth',v=>{pref.cloth=v;savePrefs();layout()});
  options('graphics',v=>{pref.graphics=v;savePrefs();layout()});
  options('speed',v=>{pref.speed={slow:.5,normal:1,fast:1.5}[v];savePrefs()});
- if($('toMatch'))bind('toMatch',()=>live()?notice('Đang đấu online nên không đổi được.'):matches());
+ if($('toMatch'))bind('toMatch',()=>live()?notice('Đang đấu hai máy nên không đổi được.'):matches());
  if(at==='about')$('aboutText').innerHTML=about()
 }
 const tabsPage=(list,at)=>'<div class="seg tabs">'+Object.entries(list).map(([k,v])=>'<button data-page="'+k+'" class="'+(k===at?'selected':'')+'">'+v+'</button>').join('')+'</div>';
-const about=()=>'<p><b>'+APP.name+' · bản '+APP.version+'</b>'+(globalThis.hideCode?'':' · Mã máy <b class="mark">'+Locks.code+'</b>')+'</p>'+(Locks.bad.length?'<p><small>Dòng chưa hiểu trong tu-do.txt: '+Locks.bad.slice(0,6).map(s=>s.replace(/[<>&]/g,'')).join(' · ')+'</small></p>':'')+'<p>Bi-a góc nhìn người thật với luật rút gọn. Mọi phần trừ Chơi online đều chạy không cần mạng.</p><h3>Quyền riêng tư</h3><p>PoolLab lưu ván đang chơi, thiết lập, xu và tiến độ học trên thiết bị. Trò chơi không yêu cầu tài khoản và không chứa quảng cáo.'+(Ranks.on?' Tên bạn đặt và điểm xếp hạng được lưu trên máy chủ của PoolLab, đặt tại Cloudflare.':'')+(WEB?' Trang được đặt trên GitHub Pages; GitHub có thể ghi địa chỉ mạng của máy khi tải trang.</p><p>Để duyệt máy vào chơi, máy chủ của PoolLab lưu mã máy, loại máy, dấu mạng đã mã hóa, lúc mở game, thời gian chơi, đơn mua và mã máy người mời.':'')+'</p><p>Video chỉ được tạo khi bạn bấm Lưu ở màn hình xem lại. Video nằm trong máy của bạn, PoolLab không gửi đi đâu.</p><p>Khi bạn mở hoặc vào phòng online, tên bạn tự đặt và các cú đánh được gửi tới máy của người chơi cùng qua máy chủ trung chuyển. Nội dung được mã hóa bằng mã phòng và không được lưu lại. Ai có mã phòng cũng vào xem được trận đấu; tên người xem hiện cho hai người chơi.</p><h3>Tên thương hiệu</h3><p>Tên các hãng cơ, hãng bàn và giải đấu thuộc về chủ sở hữu của chúng. PoolLab không liên kết với các hãng và ban tổ chức này.</p><h3>Cơ thủ</h3><p>Tên, trình độ và lối đánh của các cơ thủ đều là hư cấu. Khuôn mặt và tóc dựng từ mẫu mở MakeHuman (CC0).</p><p>Bạn có thể xóa dữ liệu trong '+(WEB?'cài đặt trang web của trình duyệt':'phần thông tin ứng dụng của Android')+'.</p>';
+const about=()=>'<p><b>'+APP.name+' · bản '+APP.version+'</b>'+(globalThis.hideCode?'':' · Mã máy <b class="mark">'+Locks.code+'</b>')+'</p>'+(Locks.bad.length?'<p><small>Dòng chưa hiểu trong tu-do.txt: '+Locks.bad.slice(0,6).map(s=>s.replace(/[<>&]/g,'')).join(' · ')+'</small></p>':'')+'<p>Bi-a góc nhìn người thật với luật rút gọn. Mọi phần đều chạy không cần mạng Internet.</p><h3>Quyền riêng tư</h3><p>PoolLab lưu ván đang chơi, thiết lập, xu và tiến độ học trên thiết bị. Trò chơi không yêu cầu tài khoản và không chứa quảng cáo.'+(WEB?' Nơi đặt trang web có thể ghi địa chỉ mạng của máy khi tải trang.</p><p>Để duyệt máy vào chơi, máy chủ của PoolLab lưu mã máy, loại máy, dấu mạng đã mã hóa, lúc mở game, thời gian chơi, đơn mua và mã máy người mời.':'')+'</p><p>Video chỉ được tạo khi bạn bấm Lưu ở màn hình xem lại. Video nằm trong máy của bạn, PoolLab không gửi đi đâu.</p><p>Khi đấu hai máy, tên bạn tự đặt và các cú đánh đi thẳng từ máy này sang máy kia trong mạng Wi-Fi, không qua máy chủ nào. Camera chỉ dùng để quét mã QR, hình không được lưu hay gửi đi.</p><h3>Tên thương hiệu</h3><p>Tên các hãng cơ, hãng bàn và giải đấu thuộc về chủ sở hữu của chúng. PoolLab không liên kết với các hãng và ban tổ chức này.</p><h3>Cơ thủ</h3><p>Tên, trình độ và lối đánh của các cơ thủ đều là hư cấu. Khuôn mặt và tóc dựng từ mẫu mở MakeHuman (CC0).</p><p>Bạn có thể xóa dữ liệu trong '+(WEB?'cài đặt trang web của trình duyệt':'phần thông tin ứng dụng của Android')+'.</p>';
 
 /* ------ The front page: the table in its room turns slowly behind it. ------ */
 const unfinished=()=>state&&!state.over&&!lesson&&(count>0||race.won[0]+race.won[1]>0||kind==='practice'&&!!state.setup);
@@ -1227,7 +1228,7 @@ function showHome(){
  if(live()||report||swinging())return false;
  if(film)endFilm(true);
  if(!lesson)save();else restore();
- home=true;mind=null;botAt=0;trick='';editing=false;chalk.want=false;chalk.t=0;$('cueMenu').hidden=true;notice('');
+ home=true;rig.palm(null);mind=null;botAt=0;trick='';editing=false;chalk.want=false;chalk.t=0;$('cueMenu').hidden=true;notice('');
  rig.go('view',{instant:true});paintHome();$('home').hidden=false;refresh();return true
 }
 // After an online match: back to the one that was waiting, if any.
@@ -1247,23 +1248,23 @@ function paintHome(){
  const about=(st,k,r,d,n)=>st.solo?(d?.name||(k==='practice'?'Tập tự do':'Tập '+label(st.mode)))+' · '+n+' cú':label(st.mode)+' · '+(k==='cpu'?called(r.foe in Catalog.people?r.foe:pref.foe)+' ('+rankTag(r.level)+')':pref.names[0]+' – '+pref.names[1])+(r.to>1?' · '+r.won.join(' – ')+' · ván '+r.rack:'');
  const wait=get('kept',null),big=(id,i,a,b,first)=>'<button class="'+(first?'primary':'secondary')+' big" id="'+id+'">'+ico(i)+'<span><b>'+a+'</b><small>'+b+'</small></span></button>';
  $('homeCoins').innerHTML=bag.coins();
- $('homeName').hidden=!Ranks.on;$('homeName').innerHTML=ico('pen')+'<b>'+(tidy(pref.name)||'Đặt tên')+'</b>';
+ $('homeName').innerHTML=ico('pen')+'<b>'+(tidy(pref.name)||'Đặt tên')+'</b>';
  $('hero').innerHTML=(wait?.state?big('hKept','play','Chơi tiếp',about(wait.state,wait.kind,wait.race,null,0),true):'')+
   (go?big('hResume',state.solo?'repeat':'play',state.solo?'Tập tiếp':'Chơi tiếp',about(state,kind,race,drill,count),!wait?.state):'')+
   big('hQuick','fast','Đấu nhanh',terms(),!go&&!wait?.state);
- $('cards').innerHTML=[['cpu','target','Đấu với máy',Object.keys(Catalog.people).length+' cơ thủ, 9 hạng'],['local','two','Hai người','Chung một máy'],['net','online','Online',Ranks.on?'Người lạ hoặc bạn bè':'Mời bằng mã phòng'],['train','repeat','Luyện tập','Xếp bi, tập lặp lại'],['school','school','Học bi-a',done+' / '+Academy.lessons.length+' bài'],['shop','shop','Cửa hàng','Cơ, bàn, bi']]
+ $('cards').innerHTML=[['cpu','target','Đấu với máy',Object.keys(Catalog.people).length+' cơ thủ, 9 hạng'],['local','two','Hai người','Chung một máy'],...Relay.able()?[['net','online','Hai máy','Chung Wi-Fi, quét mã']]:[],['train','repeat','Luyện tập','Xếp bi, tập lặp lại'],['school','school','Học bi-a',done+' / '+Academy.lessons.length+' bài'],['shop','shop','Cửa hàng','Cơ, bàn, bi']]
   .map(([k,i,a,b])=>'<button data-card="'+k+'">'+ico(i)+'<b>'+a+'</b><small>'+b+'</small></button>').join('');
  $('wear').innerHTML=[['arena','Không gian'],['table','Bàn'],['balls','Bộ bi'],['play','Cơ']].map(([k,n])=>'<button data-wear="'+k+'"><small>'+n+'</small><b>'+bag.item(k).name+'</b></button>').join('');
  if(go)bind('hResume',resume);
  if(wait?.state)bind('hKept',()=>{put('kept',null);put('match',wait);leaveHome();restore()});
  bind('hQuick',()=>loadMatch(lastMode(),'cpu'));
  // The owner opens things for one phone by its code, so it stands where nobody has to look for it.
- const mark=$('homeCode'),own=()=>mark.innerHTML='Mã máy <b>'+Locks.code.slice(0,3)+' '+Locks.code.slice(3)+'</b>';mark.hidden=!WEB||Locks.open||!!globalThis.hideCode||Ranks.on;own();
+ const mark=$('homeCode'),own=()=>mark.innerHTML='Mã máy <b>'+Locks.code.slice(0,3)+' '+Locks.code.slice(3)+'</b>';mark.hidden=!WEB||Locks.open||!!globalThis.hideCode;own();
  mark.onclick=()=>{const text='Mã máy PoolLab 3 của mình: '+Locks.code;if(navigator.share)navigator.share({text}).catch(()=>{});else navigator.clipboard?.writeText(text).then(()=>{mark.textContent='Đã chép mã máy';setTimeout(own,1800)},()=>{})};
  for(const b of $('cards').children)b.onclick=()=>{const k=b.dataset.card;if(k==='train')practise();else if(k==='school')academy();else if(k==='shop')bag.shop('play');else matches(false,{player:k})};
  for(const b of $('wear').children)b.onclick=()=>bag.shop(b.dataset.wear)
 }
-$('homeRank').hidden=!Ranks.on;bind('homeRank',()=>standings());bind('homeName',()=>askName({}));bind('homeSet',()=>settings());bind('homeReel',()=>reels());bind('homeRules',()=>rules(lastMode()));
+bind('homeName',()=>askName());bind('homeSet',()=>settings());bind('homeReel',()=>reels());bind('homeRules',()=>rules(lastMode()));
 bind('homeSound',()=>{pref.sound=!pref.sound;audio.unlock();savePrefs();refresh();if(pref.sound)bell('ball',810)});
 const padText=()=>{$('padHint').innerHTML=pref.stroke==='real'?'Kéo xuống<br>đẩy lên':'Kéo xuống<br>rồi thả'};
 function restore(){
@@ -1308,33 +1309,22 @@ function connect(code,host,was={}){
  mine.link=Relay.link(code,host,{
   peer:on(()=>mine.link.send('hello',{v:EDITION,...card(),id:mine.id,at:mine.id&&kind==='net'?progress():0})),
   state:on(s=>{mine.gap=s==='live'?0:Date.now();if(kind==='net')refresh();else roomNote()}),
-  message:on((type,d)=>{try{receive(type,d)}catch(e){console.warn('net',type,e)}}),
-  crowd:on(gather)
+  message:on((type,d)=>{try{receive(type,d)}catch(e){console.warn('net',type,e)}})
  },myself)
 }
-function hangUp(){const n=net;net=null;if(n&&!n.watch)put('wait',null);n?.link.close()}
-// A room in which nobody has met yet. A phone may throw the page away while its player is
-// in another app sending the code, so the room is written down and opened again.
-function holdRoom(){if(net&&!net.watch&&!net.id&&!net.rank)put('wait',{code:net.link.code,host:net.host,plan:net.plan||null,when:Date.now()})}
-function backToRoom(){
- const w=get('wait',null);put('wait',null);
- if(!w||!(Date.now()-w.when<18e5)||Relay.clean(String(w.code)).length!==Relay.size||!Relay.able())return;
- if(!w.host)joinRoom(w.code);else if(types.includes(w.plan?.mode))openRoom(w.plan.mode,w)
-}
+function hangUp(){const n=net;net=null;n?.link.close()}
 function strangers(who,mine,why='chơi chung'){
  hangUp();openBox('Hai bản PoolLab khác nhau','<p>'+who+' cần cập nhật PoolLab để '+why+'.</p>'+(mine&&WEB?'<div class="actions"><button class="primary" id="renew">Tải bản mới</button></div>':''));if($('renew'))bind('renew',()=>globalThis.renewWeb?.()??location.reload())
 }
 function receive(type,d){
  if(!d||typeof d!=='object')d={};
- if(type==='broken'){hangUp();openBox('Chưa chơi online được','<p>Máy này thiếu phần mã hóa cần cho phòng chơi. '+updateWeb+' rồi thử lại.</p>');return}
- if(type==='full'){if(!net.id){roomNote('Phòng này đang có đủ hai người chơi.');if($('peek'))$('peek').hidden=false}return}
  if(type==='hello'){
   net.name=tidy(d.name,'Đối thủ');net.who=known(Catalog.people,d.avatar)||'khai';net.cues=cuesOf(d);
   if(d.v!==EDITION){strangers(d.v<EDITION?'Máy của đối thủ':'Máy của bạn',d.v>EDITION);return}
   if(net.host&&!net.id){
    net.id=Relay.newCode();const {mode,to,alt}=net.plan,open=Math.random()<.5?1:0;
-   const deal={mode,to,alt,table:bag.using('table'),open,guide:!!net.rank||pref.guide,calls:!net.rank&&pref.calls,home:!!net.rank||pref.home};
-   net.link.send('start',{id:net.id,...deal});begin(deal);exhibit()
+   const deal={mode,to,alt,table:bag.using('table'),open,guide:!!net.rank||pref.guide,calls:!net.rank&&pref.calls,home:!!net.rank||pref.home,high:!!pref.high};
+   net.link.send('start',{id:net.id,...deal});begin(deal)
   }else if(net.id){
    // One of us was away. Whoever got further tells the other.
    if(kind==='net'&&report&&away())net.orphan=true;
@@ -1347,25 +1337,22 @@ function receive(type,d){
  if(kind!=='net')return;
  if(type==='aim'){followCue(d);return}
  if(type==='bye'){
-  const over=race.done,rank=net.rank;hangUp();if(film)endFilm(true);report=null;Object.assign(stroke,{phase:'idle',pull:0,to:0});
+  const over=race.done;hangUp();if(film)endFilm(true);report=null;Object.assign(stroke,{phase:'idle',pull:0,to:0});
   const gain=over?0:bag.earn(bag.reward('net',state.mode));race.done=true;state.over=true;race.rival=nameOf(1-me);
-  if(rank&&!over)rankSay(rank,true,true);
-  openBox((race.rival)+' đã rời phòng','<p>'+(over?'Trận đấu đã xong.':'Bạn được xử thắng trận này.')+'</p>'+(gain?'<div class="note">Phần thưởng<span class="gain">+'+bag.coins(gain)+'</span></div>':'')+rankNote(rank&&!over&&rank)+'<div class="actions"><button class="primary" id="ok">Về sảnh</button></div>');
+  openBox((race.rival)+' đã rời trận','<p>'+(over?'Trận đấu đã xong.':'Bạn được xử thắng trận này.')+'</p>'+(gain?'<div class="note">Phần thưởng<span class="gain">+'+bag.coins(gain)+'</span></div>':'')+'<div class="actions"><button class="primary" id="ok">Về sảnh</button></div>');
   shut=()=>fallBack(state.mode);bind('ok',close);return
  }
  net.queue.push([type,d]);drain();request()
 }
 function begin(d){
- put('wait',null);
- if(!lesson&&unfinished()&&!state.solo&&kind!=='net')put('kept',get('match',null));
+  if(!lesson&&unfinished()&&!state.solo&&kind!=='net')put('kept',get('match',null));
  shut=null;kind='net';me=net.watch||net.host?0:1;net.mine=net.theirs=false;net.queue=[];
- race=newRace({to:limit(+d.to||1,1,99),alt:!!d.alt,table:known(Catalog.tables,d.table),guide:d.guide!==false,calls:!!d.calls,home:!!d.home,open:d.open?1:0,first:d.open?1:0,rival:net.name});
+ race=newRace({to:limit(+d.to||1,1,99),alt:!!d.alt,table:known(Catalog.tables,d.table),guide:d.guide!==false,calls:!!d.calls,home:!!d.home,high:!!d.high,open:d.open?1:0,first:d.open?1:0,rival:net.name});
  bag.endTrial();rackUp(d.mode);if(net.rank)net.rank.beat=0;
  notice(nameOf(state.turn)+' phá bi trước. '+(race.to>1?'Chạm '+race.to+'.':''),3600)
 }
 // Works through what the other phone sent, one thing after the other.
 function drain(){
- if(watching()&&!film&&net.queue.filter(q=>q[0]==='shot').length>1){catchUp();return}
  while(net&&kind==='net'&&net.queue.length&&!report&&!swinging()&&!film){
   const [type,d,seat]=net.queue[0];
   // A word that does not fit: something was missed. The next look at the table puts it right.
@@ -1415,17 +1402,15 @@ function share(){
 function adopt(d){
  const next=Rules.revive(d.state),r=d.race||{},n=v=>Math.round(limit(+v||0,0,999));if(!next)return;
  if(net.watch)net.need=false;
- shut=null;close();if(!net.watch)put('wait',null);
- const fresh=kind!=='net';
+ shut=null;close();const fresh=kind!=='net';
  if(fresh&&net.watch){if(!lesson&&unfinished()&&!state.solo)put('kept',get('match',null));bag.endTrial()}
  resetMotion();kind='net';me=net.watch||net.host?0:1;net.id=String(d.id);net.queue=[];net.orphan=false;net.pose=net.idle=null;net.sure?.clear();
- race=newRace({game:n(r.game),to:n(r.to)||1,won:[n(r.won?.[0]),n(r.won?.[1])],rack:n(r.rack)||1,first:r.first?1:0,open:r.open?1:0,alt:!!r.alt,done:!!r.done,rival:net.name,guide:r.guide!==false,calls:!!r.calls,home:!!r.home,table:known(Catalog.tables,r.table)});state=next;count=+d.count||0;lesson=null;li=-1;history=[];
+ race=newRace({game:n(r.game),to:n(r.to)||1,won:[n(r.won?.[0]),n(r.won?.[1])],rack:n(r.rack)||1,first:r.first?1:0,open:r.open?1:0,alt:!!r.alt,done:!!r.done,rival:net.name,guide:r.guide!==false,calls:!!r.calls,home:!!r.home,high:!!r.high,table:known(Catalog.tables,r.table)});state=next;count=+d.count||0;lesson=null;li=-1;history=[];
  net.theirs=!!d.mine;net.mine=false;
  shot={angle:0,power:.5,sx:0,sy:0,kind:stock()};setTable();
- if(!state.over){if(zone()==='line')aimTo=0;else autoAim()}
+ if(!state.over){if(zone()==='line'||zone()==='box')aimTo=0;else autoAim()}
  botStart();enter();refresh();save();startClock();if(net.watch&&d.left>0)clockAt-=(LIMIT-Math.min(LIMIT,d.left))*1000;
  if(!net.watch)notice(fresh?'Vào lại trận đấu.':'Đã nối lại.');else if(fresh)notice('Đang xem trực tiếp '+nameOf(0)+' – '+nameOf(1)+'.',3200);
- if(race.done&&net.rank&&!net.watch&&rankLast?.match!==net.rank.match)rankSay(net.rank,race.won[me]>race.won[1-me]);
  if(state.over)endScreen({message:'',seen:true})
 }
 // Both have to agree before the balls are set up again.
@@ -1435,7 +1420,7 @@ function ready(){
  if(net.theirs)bothReady();else{endScreen({message:'',seen:true})}
 }
 function waitNote(){const b=$('again');b.disabled=true;b.textContent='Đang chờ '+nameOf(1-me)+'…'}
-function bothReady(){net.mine=net.theirs=false;net.sure?.clear();nextRack();notice(nameOf(state.turn)+' phá bi.',2600);exhibit()}
+function bothReady(){net.mine=net.theirs=false;net.sure?.clear();nextRack();notice(nameOf(state.turn)+' phá bi.',2600);}
 // The clock runs only while both phones are connected.
 let clockAt=0,clockRun=0,clockSeen=0;
 const timeLeft=()=>Math.max(0,LIMIT-(Date.now()-clockAt)/1000);
@@ -1446,9 +1431,8 @@ function tock(){
  const now=Date.now(),gap=now-clockSeen;clockSeen=now;if(gap>2500){clockAt+=gap;return}
  // Whoever looks at an old shot while the match goes on is brought back to it.
  if(watching()){if(film&&!saving&&net.queue.length){net.late||=now;if(now-net.late>9000){net.late=0;endFilm()}}else net.late=0}
- if(net.rank)rankBeat(now);
+ if(net.link.state==='off'&&!modal){if(!net.asked||now-net.asked>12000){if(net.asked!==undefined)tieAgain();net.asked=now}}else if(net.link.state==='live')net.asked=0;
  if(net?.link.state!=='live'||report||swinging()||state.over){clockAt+=500;return}
- if(net.crowd)for(const [k,c] of net.crowd)if(now-c.at>26000)net.crowd.delete(k);
  if(!document.hidden)refresh();
  if(timeLeft()<=0&&!away()&&!film){net.link.send('pass',{});handOver('Hết giờ. Mất lượt.')}
  else if(film&&!away()&&timeLeft()<15)endFilm()
@@ -1468,210 +1452,64 @@ function handBack(){
  startClock();refresh();save();
  notice(who+' trả lại cú đánh. '+(kind==='local'?nameOf(state.turn):away()?nameOf(state.turn):'Bạn')+' phải chạm bi '+Rules.legalIds(state)[0]+' trước.',4200);drain()
 }
-const inviteFans=()=>APP.site?'Vào xem tụi mình đánh bi-a trực tiếp nhé! Mã phòng '+net.link.code+'\n'+APP.site+'?xem='+net.link.code:'Vào PoolLab, chọn Online, nhập mã '+net.link.code+' rồi bấm Xem để xem tụi mình đánh nhé!';
-function sendOut(text,button){if(globalThis.Host?.share)Host.share(text);else if(navigator.share)navigator.share({text}).catch(()=>{});else navigator.clipboard?.writeText(text).then(()=>{const b=$(button);if(b)b.textContent='Đã chép lời mời'},()=>{})}
-const invite=()=>APP.site?'Vào đánh bi-a với mình nhé! Mã phòng '+net.link.code+'\n'+APP.site+'?phong='+net.link.code:'Vào PoolLab, chọn Online, nhập mã '+net.link.code+' để đánh với mình nhé!';
-function openRoom(mode,old){
- if(!Relay.able()){receiveless();return}
- connect(old?.code||Relay.newCode(),true);net.plan=old?.plan||{mode,to:pref.race,alt:pref.breaks==='alt'};holdRoom();
- const code=net.link.code;
- openBox('Phòng của bạn','<p>Gửi mã này cho người chơi cùng. Trận bắt đầu ngay khi người kia vào phòng. Khi đã đủ hai người, ai có mã cũng vào xem được.</p><div class="code" aria-label="Mã phòng">'+code.slice(0,3)+' '+code.slice(3)+'</div><p id="roomNote" class="center"></p><div class="note">'+label(mode)+' · '+races[net.plan.to]+' · '+bag.item('table').name+'</div><div class="actions"><button class="secondary" id="cancel">Hủy phòng</button><button class="primary" id="share">Gửi mã</button></div>','','room');
- shut=()=>{if(kind!=='net')hangUp()};bind('cancel',close);
- bind('share',()=>sendOut(invite(),'share'));
- roomNote();blocked()
-}
-function receiveless(){openBox('Chưa chơi online được','<p>Phần hiển thị web của máy đã cũ. '+updateWeb+' rồi thử lại.</p>')}
-function joinRoom(text){
- const code=Relay.clean(text||'');
- if(code.length!==Relay.size){const n=$('codeNote');if(!n)return;n.hidden=false;n.textContent='Mã phòng có '+Relay.size+' ký tự. Hãy xem lại.';return}
- if(!Relay.able()){receiveless();return}
- connect(code,false);holdRoom();
- openBox('Vào phòng '+code.slice(0,3)+' '+code.slice(3),'<p id="roomNote" class="center"></p><div class="actions"><button class="secondary" id="cancel">Thôi</button><button class="primary" id="peek" hidden>Vào xem trực tiếp</button></div>','','room');
- shut=()=>{if(kind!=='net')hangUp()};bind('cancel',close);bind('peek',()=>watchRoom(code));roomNote();blocked();
- const mine=net;setTimeout(()=>{if(net===mine&&!mine.id&&mine.link.state==='open')roomNote('Chưa thấy ai trong phòng này. Hãy xem lại mã, hoặc nhờ chủ phòng mở lại PoolLab.')},14000)
-}
-// Some guest networks let only web pages through.
-function blocked(){const mine=net;setTimeout(()=>{if(net===mine&&mine&&!mine.id&&mine.link.state==='off')roomNote('Chưa nối được máy chủ. Nếu đang dùng Wi-Fi công ty hoặc quán, hãy thử chuyển sang 4G.')},11000)}
-function roomNote(text){
- const el=$('roomNote');if(!el||!net)return;
- el.textContent=text||(net.watch?{off:'Đang kết nối…',open:'Đang tìm phòng…',live:'Đã thấy phòng, đang chờ hai người chơi…',quiet:'Người chơi đang mất mạng…'}:{off:'Đang kết nối…',open:net.host?'Đang chờ người chơi thứ hai…':'Đang tìm phòng…',live:'Đã gặp nhau, đang xếp bi…',quiet:'Người kia đang mất mạng…'})[net.link.state]
-}
-/* ------ Strangers and the ranking (ranks.js). A match found there is a race to three
-   with the same terms for everybody, and counts for the points. ------ */
-const kinds={any:'Bi nào cũng được',9:'9 bi',8:'8 bi'},pts=n=>n.toLocaleString('vi-VN');
-// The name of this phone in the ranking. No two players have the same one.
-const named=()=>!!tidy(pref.name)&&get('nick','')===pref.name+'/'+pref.avatar;
-async function signIn(v){
- const face=pref.avatar,r=await Ranks.me(v,face);
- if(r.me){pref.name=tidy(r.me.nick);savePrefs();put('nick',pref.name+'/'+face)}
- return r
-}
-async function findFoe(){
- if(!Relay.able()){receiveless();return}
- if(named()){seek();return}
- if(!tidy(pref.name)){askName({go:'Tìm người lạ',then:()=>seek()});return}
- openBox('Tìm người lạ','<p class="center">Đang kết nối…</p>','','hall');const at=dialog.firstChild,r=await signIn(pref.name);if(dialog.firstChild!==at||modal!=='hall')return;
- if(r.me)seek();else askName({why:Ranks.why(r),go:'Tìm người lạ',then:()=>seek()})
-}
-// later: may be put off, and without a connection the name is kept and told to the hall next time.
-function askName({title='Chọn tên của bạn',why='',go='Lưu tên',then=close,later=false}){
- openBox(title,'<p>Người khác thấy tên này khi đánh với bạn và trong bảng xếp hạng. Mỗi tên chỉ một người dùng, muốn đổi lúc nào cũng được.</p>'+field('nick2','Tên của bạn',tidy(pref.name))+'<p id="nickNote" class="warn"'+(why?'':' hidden')+'>'+why+'</p><div class="actions">'+(later?'<button class="secondary" id="later">Để sau</button>':'')+'<button class="primary" id="yes">'+go+'</button></div>','','hall');
- const at=dialog.firstChild,say=t=>{$('nickNote').hidden=!t;$('nickNote').textContent=t};if(later)bind('later',close);
- bind('yes',async()=>{
-  const v=tidy($('nick2').value),b=$('yes');if(v.length<2){say(Ranks.why({why:'short'}));return}
-  if(v===pref.name&&named()){then();return}
-  b.disabled=true;b.textContent='Đang kiểm tra…';say('');const r=await signIn(v);if(dialog.firstChild!==at||modal!=='hall')return;
-  if(r.me){then();return}
-  if(later&&!r.code){pref.name=v;savePrefs();close();notice('Chưa có mạng. Tên sẽ được đăng ký khi bạn tìm người lạ.',3600);return}
-  b.disabled=false;b.textContent=go;say(Ranks.why(r))
- });
+/* ------ Two phones next to each other. Each reads the QR code of the other, then they
+   talk straight through the own Wi-Fi (net.js). A line that broke is tied again the same way. ------ */
+function askName(){
+ openBox('Tên của bạn','<p>Người chơi cùng thấy tên này.</p>'+field('nick2','Tên của bạn',tidy(pref.name))+'<div class="actions"><button class="primary" id="yes">Lưu tên</button></div>');
+ bind('yes',()=>{pref.name=tidy($('nick2').value);savePrefs();close();if(home)paintHome()});
  $('nick2').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();$('yes').click()}}
 }
-// The first time in the game, and until a name is chosen.
-function greet(){if(Ranks.on&&home&&!modal&&!named())askName({title:tidy(pref.name)?'Tên của bạn trong game':'Chào mừng đến PoolLab',go:'Vào chơi',later:true})}
-function seek(tries=0){
- const born=Date.now();let search=null,tick=0,found=false;
- openBox('Tìm người lạ',buttons(kinds,pref.hall||'any','hall')+'<p id="roomNote" class="center">Đang kết nối…</p><p class="center"><small id="hallNote">Chạm 3, có đường ngắm, tính điểm xếp hạng.</small></p><div class="actions"><button class="secondary" id="cancel">Thôi</button><button class="secondary" id="bot">Đấu với máy</button></div>','','room');
- const say=t=>{const el=$('roomNote');if(el&&!found)el.textContent=t},stop=()=>{search?.stop();clearInterval(tick)};
- let state0='off';const show=()=>{const s=Math.floor((Date.now()-born)/1000);say(state0==='wait'?'Đang tìm đối thủ… '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'Đang kết nối…');if(s>=30&&$('hallNote'))$('hallNote').textContent=state0==='wait'?'Chưa có ai đang tìm trận. Bạn chờ thêm, hoặc đấu với máy trước.':'Chưa nối được máy chủ. Hãy kiểm tra mạng.'};
- const pair=(what,d)=>{
-  if(what==='who'){put('nick','');stop();findFoe();return}
-  if(what!=='pair'){state0=what;show();return}
-  found=true;stop();const mode=types.includes(d.mode)?d.mode:'9';
-  const foe={nick:tidy(d.foe?.nick,'Đối thủ'),pts:Math.round(+d.foe?.pts||0)};
-  connect(d.code,!!d.host);net.rank={match:String(d.match),foe};net.plan={mode,to:3,alt:true};
-  $('title').textContent='Đã có đối thủ';dialog.querySelector('.seg').hidden=true;$('bot').hidden=true;$('hallNote').innerHTML='<b>'+foe.nick+'</b> · '+pts(foe.pts)+' điểm · '+label(mode);
-  roomNote();bell('ball',600);shut=()=>{if(kind!=='net')hangUp()};
-  // The other one may have gone in the very moment of being found.
-  const mine=net;setTimeout(()=>{if(net!==mine||mine.id)return;hangUp();shut=null;if(tries<4)seek(tries+1);else{openBox('Chưa vào được bàn','<p>Không nối được với đối thủ. Nếu đang dùng Wi-Fi công ty hoặc quán, hãy thử chuyển sang 4G.</p><div class="actions"><button class="primary" id="ok">Tìm lại</button></div>');bind('ok',()=>seek())}},22000)
- };
- search=Ranks.find(pref.hall||'any',EDITION,pair);tick=setInterval(show,1000);shut=stop;
- options('hall',v=>{pref.hall=v;savePrefs();search.mode(v)});
- bind('cancel',()=>{close();matches(false,{player:'net'})});bind('bot',()=>{close();loadMatch(lastMode(),'cpu')})
+const load=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.body.append(e)});
+// Reads a QR code: through the running camera, or from a photo where there is none.
+function reader(stream,found){
+ const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});let over=false,busy=false;
+ const look=(src,w,h)=>{const k=Math.min(1,900/Math.max(w,h));canvas.width=Math.round(w*k);canvas.height=Math.round(h*k);g.drawImage(src,0,0,canvas.width,canvas.height);const d=g.getImageData(0,0,canvas.width,canvas.height);return jsQR(d.data,d.width,d.height)?.data||''};
+ const view=$('cam');if(stream&&view){view.srcObject=stream;view.play().catch(()=>{})}
+ const timer=setInterval(async()=>{if(over||busy||!stream||!view?.videoWidth)return;busy=true;try{const t=look(view,view.videoWidth,view.videoHeight);if(t&&!over)await found(t)}catch(e){console.warn('qr',e)}busy=false},220);
+ return{stop(){over=true;clearInterval(timer)},async photo(file){const im=await createImageBitmap(file).catch(()=>null);const t=im&&look(im,im.width,im.height);if(t)await found(t);return !!t}}
 }
-async function standings(back){
- openBox('Bảng xếp hạng','<p class="center">Đang tải…</p>','','hall');const at=dialog.firstChild,r=await Ranks.top();if(dialog.firstChild!==at||modal!=='hall')return;
- const row=(p,i,own)=>'<li class="'+(own?'own':'')+'"><b>'+i+'</b><img src="shop/face-'+(known(Catalog.people,p.avatar)||'khai')+'.jpg" alt=""><span>'+tidy(p.nick,'?')+'</span><small>'+(+p.won||0)+' thắng, '+(+p.lost||0)+' thua</small><strong>'+pts(+p.pts||0)+'</strong></li>',list=Array.isArray(r.top)?r.top:null,me0=r.me;
- openBox('Bảng xếp hạng',(!list?'<p>'+Ranks.why(r)+'</p>':list.length?'<ol class="board">'+list.map((p,i)=>row(p,i+1,p.mine)).join('')+(me0?.place>list.length?row(me0,me0.place,true):'')+'</ol>':'<p>Chưa có ai trong bảng. Thắng trận đầu tiên để đứng đầu!</p>')+(list&&!me0?.place?'<p><small>Đánh xong một trận với người lạ là bạn có tên trong bảng. Ai cũng bắt đầu từ 1.000 điểm.</small></p>':'')+'<div class="actions"><button class="secondary" id="back">Quay lại</button><button class="primary" id="find2">Tìm người lạ</button></div>','','hall');
- bind('back',back||close);bind('find2',()=>findFoe())
+/* host: this one shows first. mend: the match is on, only the line is new. */
+async function meet(host,mend=null){
+ const title=mend?'Nối lại với '+mend.name:host?'Mời người ngồi cạnh':'Vào bàn của người ngồi cạnh';
+ openBox(title,'<p class="center">Đang bật camera…</p>','','room');const at=dialog.firstChild;
+ let stream=null,ends=null,eye=null,done=false;
+ const end=()=>{done=true;eye?.stop();for(const t of stream?.getTracks()||[])t.stop();if(ends&&!ends.used)ends.close()};
+ shut=end;
+ // The camera comes first: only then does a browser say where this phone is in the network.
+ try{const [v]=await Promise.all([navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}}).catch(()=>null),globalThis.jsQR?0:load('jsqr.js')]);stream=v}catch{}
+ if(done||dialog.firstChild!==at){end();return}
+ if(!globalThis.jsQR||!globalThis.VietQR){openBox(title,'<p>Chưa tải đủ phần quét mã. Mở game một lần khi có mạng rồi thử lại.</p>');return}
+ ends=Relay.meet(host);
+ ends.open=e=>{if(done)return;e.used=true;if(mend){if(net!==mend){e.close();return}end();shut=null;close();net.link.plug(e);notice('Đã nối lại.',2200)}
+  else{eye?.stop();for(const t of stream?.getTracks()||[])t.stop();connect(Relay.newCode(),host);if(host)net.plan={mode:lastMode(),to:pref.race,alt:pref.breaks==='alt'};const mine=net;shut=()=>{if(kind!=='net')hangUp()};show('<p id="roomNote" class="center"></p>');roomNote();mine.link.plug(e)}};
+ const show=html=>{if(done)return;openInner(html)},openInner=html=>{const b=dialog.querySelector('.content')||dialog.firstChild;const old=dialog.querySelector('#meet');if(old)old.innerHTML=html;else{const was=shut;shut=null;openBox(title,'<div id="meet">'+html+'</div>','','room');shut=was}};
+ const pic=(word,text,keys)=>{show('<div class="meet"><div id="qrHere"></div><div>'+text+'<p id="meetNote" class="warn" hidden></p><div class="actions">'+keys+'</div></div></div>');$('qrHere').append(VietQR.picture(word,560));if($('cancel'))bind('cancel',close)};
+ const say=t=>{const n=$('meetNote');if(n){n.hidden=!t;n.textContent=t}},noNet='Máy này chưa vào Wi-Fi nào. Cho hai máy vào chung một Wi-Fi, hoặc một máy phát Wi-Fi cho máy kia, rồi thử lại.';
+ const scan=(text,got)=>{eye?.stop();show('<div class="meet"><div class="cam">'+(stream?'<video id="cam" playsinline muted></video>':'<label class="secondary">Chụp mã QR<input type="file" id="shot1" accept="image/*" capture="environment" hidden></label>')+'</div><div>'+text+(stream?'':'<p>Game chưa được dùng camera. Cho phép trong cài đặt của trình duyệt, hoặc chụp ảnh mã QR.</p>')+'<p id="meetNote" class="warn" hidden></p><div class="actions"><button class="secondary" id="cancel">Thôi</button></div></div></div>');
+  bind('cancel',close);eye=reader(stream,got);if($('shot1'))$('shot1').onchange=async e=>{const f=e.target.files[0];if(f&&!await eye.photo(f))say('Không thấy mã QR trong ảnh. Chụp lại gần hơn.')}};
+ const late=()=>{const e=ends;setTimeout(()=>{if(!done&&ends===e&&!e.used)say('Chưa nối được. Xem lại hai máy có chung Wi-Fi không. Wi-Fi quán, khách sạn hay chặn hai máy nối nhau, khi đó hãy dùng điểm phát sóng của điện thoại.')},9000)};
+ if(host){
+  const word=await ends.word();if(done)return;if(!word){show('<p>'+noNet+'</p>');return}
+  const first=()=>{pic(word,'<h3>Bước 1</h3><p>Người kia mở PoolLab, vào <b>Hai máy</b>, bấm <b>Quét mã</b> rồi quét hình này.</p><p>Máy kia hiện mã thì bấm Tiếp.</p>','<button class="secondary" id="cancel">Thôi</button><button class="primary" id="next">Tiếp</button>');bind('next',()=>scan('<h3>Bước 2</h3><p>Quét mã đang hiện trên máy kia.</p>',async t=>{const a=await ends.take(t);if(a==='ok'){eye.stop();show('<p class="center">Đang nối hai máy…</p><p id="meetNote" class="warn" hidden></p>');late()}else say(a==='kind'?'Đây là mã mời. Hãy quét mã hiện sau khi máy kia đã quét mã của bạn.':'Mã này không phải của PoolLab.')}))};first()
+ }else scan('<h3>Bước 1</h3><p>Quét mã đang hiện trên máy của người mời.</p>',async t=>{const a=await ends.take(t);if(a.startsWith('PLW1')){eye.stop();pic(a,'<h3>Bước 2</h3><p>Đưa mã này cho người mời quét. Nối xong, trận tự bắt đầu.</p>','<button class="secondary" id="cancel">Thôi</button>')}else if(a==='net'){eye.stop();show('<p>'+noNet+'</p>')}else say(a==='kind'?'Mã này là của người được mời. Hãy quét mã trên máy của người mời.':'Mã này không phải của PoolLab.')})
 }
-// The points of the match that just ended, once the hall knows them.
-let rankLast=null;
-const rankNote=r=>r?'<p class="center" id="rankNote">'+rankText(r)+'</p>':'';
-const rankText=r=>{const a=rankLast?.match===r.match?rankLast.a:null;return !a||a.state==='wait'||!a.code?a?.slow?'Đang chờ máy của đối thủ xác nhận. Điểm sẽ được cộng sau ít phút.':'Đang tính điểm hạng…':a.state==='done'?'Điểm hạng: <b>'+pts(a.pts)+'</b> ('+(a.gain>0?'+':a.gain<0?'−':'')+Math.abs(a.gain)+')'+(a.gain?'':'. Hai bạn đã đánh đủ 3 trận tính điểm hôm nay.'):'Trận này không tính điểm hạng.'};
-function rankSay(r,won,gone){
- let n=0;rankLast={match:r.match,a:null};
- Ranks.done(r.match,won,gone,a=>{if(rankLast?.match!==r.match)return;rankLast.a={...a,slow:++n>5};const el=$('rankNote');if(el)el.innerHTML=rankText(r)})
+// The line is gone for good: offer to tie it again, once in a while.
+function tieAgain(){
+ const mine=net;if(!mine||kind!=='net'||mine.link.state!=='off'||modal||film||race.done)return;
+ openBox('Mất kết nối với '+nameOf(1-me),'<p>Trận vẫn được giữ trên cả hai máy. Cho hai máy vào chung Wi-Fi rồi quét mã lại để đánh tiếp.</p><div class="actions"><button class="secondary" id="quit">Rời trận</button><button class="primary" id="mend">Nối lại</button></div>');
+ bind('quit',leave);bind('mend',()=>{if(net===mine)meet(mine.host,mine)})
 }
-// Once a minute the hall hears that this phone is still at the table, and tells if the
-// match was closed while it was away.
-async function rankBeat(now){
- const mine=net,r=mine.rank;if(race.done)return;
- if(!(now-r.beat<6e4)){
-  r.beat=now;const a=await Ranks.beat(r.match);if(net!==mine||race.done)return;
-  if(!a.code)r.beat=now-5e4;
-  if(a.state==='done'||a.state==='void'){rankLast={match:r.match,a};endRanked('Trận đã khép lại',a.state==='void'?'Trận này không tính điểm.':a.gain>0?'Bạn được xử thắng.':'Bạn vắng mặt quá lâu nên bị xử thua.',r);return}
- }
- // The other one has been away for three minutes: this one need not wait any longer.
- if(mine.link.state==='quiet'&&mine.gap&&now-mine.gap>18e4&&!modal&&now-(r.asked||0)>9e4){
-  r.asked=now;confirmBox('Đối thủ mất kết nối',nameOf(1-me)+' đã mất kết nối hơn 3 phút. Bạn có thể nhận thắng hoặc chờ thêm.','Nhận thắng',()=>{if(net!==mine){close();return}if(mine.link.state==='live'){close();notice(nameOf(1-me)+' vừa quay lại.');return}rankSay(r,true,true);endRanked('Bạn thắng trận!',nameOf(1-me)+' đã bỏ trận.',r)});
-  $('cancel').textContent='Chờ thêm'
- }
-}
-function endRanked(title,text,r){
- hangUp();if(film)endFilm(true);report=null;Object.assign(stroke,{phase:'idle',pull:0,to:0});race.done=true;state.over=true;race.rival=r.foe.nick;
- openBox(title,'<p>'+text+'</p>'+rankNote(r)+'<div class="actions"><button class="primary" id="ok">Về sảnh</button></div>');
- shut=()=>fallBack(state.mode);bind('ok',close)
+function roomNote(text){
+ const el=$('roomNote');if(!el||!net)return;
+ el.textContent=text||{off:'Mất kết nối.',open:'Đã nối, đang xếp bi…',live:'Đã gặp nhau, đang xếp bi…',quiet:'Đang chờ máy kia…'}[net.link.state]
 }
 function roomInfo(){
- const code=net.link.code,names=[...net.crowd?.values()||[]].map(c=>c.name);
- if(watching()){
-  openBox('Đang xem trực tiếp',score2()+'<div class="note">'+label(state.mode)+' · '+(race.to>1?'Chạm '+race.to:'1 ván')+' · '+tableNow().name+' · Phòng '+code+(net.fans?' · '+net.fans+' người đang xem':'')+'</div><div class="actions"><button class="secondary" id="quit">'+ico('leave')+'Thôi xem</button><button class="secondary" id="fansIn">Mời thêm người xem</button><button class="primary" id="ok">Xem tiếp</button></div>');
-  bind('ok',close);bind('quit',leave);bind('fansIn',()=>sendOut(inviteFans(),'fansIn'));return
- }
- openBox('Trận online'+(net.rank?' · tính điểm':''),'<div class="tally"><span>'+nameOf(me)+'</span><b>'+race.won[me]+' – '+race.won[1-me]+'</b><span>'+nameOf(1-me)+'</span></div><div class="note">'+label(state.mode)+' · '+(race.to>1?'Chạm '+race.to:'1 ván')+' · '+tableNow().name+' · '+(race.guide?'Có':'Không')+' đường ngắm · Phòng '+code+'</div><p>Mỗi cú có '+LIMIT+' giây. Nếu mất mạng hay lỡ thoát, mở lại PoolLab trong 30 phút để đánh tiếp.</p><p>'+(names.length?'Đang xem: <b>'+names.slice(0,8).join(', ')+(names.length>8?' và '+(names.length-8)+' người nữa':'')+'</b>.':'Bạn bè có mã phòng thì vào xem trực tiếp được.')+'</p><div class="actions"><button class="secondary" id="quit">'+ico('leave')+'Rời trận</button><button class="secondary" id="fansIn">Mời người xem</button><button class="primary" id="ok">Chơi tiếp</button></div>');
- bind('fansIn',()=>sendOut(inviteFans(),'fansIn'));bind('ok',close);bind('quit',()=>confirmBox('Rời trận?','Đối thủ sẽ được xử thắng.'+(net.rank?' Bạn bị trừ điểm hạng.':''),'Rời trận',leave))
-}
-const score2=()=>'<div class="tally"><span>'+nameOf(0)+'</span><b>'+race.won[0]+' – '+race.won[1]+'</b><span>'+nameOf(1)+'</span></div>';
-/* ------ Looking on. Whoever has the code hears what the two players tell each other
-   (net.js) and plays the same shots. What somebody who comes in late lacks is the state
-   of the table: that is asked for, and one of the players shows it, again after every
-   shot, so that anything missed is put right by itself. ------ */
-const fans=()=>{const n=kind!=='net'||!net?0:net.watch?net.fans:net.crowd.size;return n?' · <span class="fans">'+ico('eye')+n+'</span>':''};
-function exhibit(){
- if(!net?.crowd?.size||!net.shows)return;
- if(kind!=='net'||!net.id){net.link.show({v:EDITION,wait:true});return}
- if(report||swinging()){net.link.show({v:EDITION,busy:true});return}
- const mine=card(),other={name:net.name,cues:net.cues,avatar:net.who};
- net.link.show({v:EDITION,id:net.id,p:progress(),state,race,count,left:Math.ceil(timeLeft()),fans:net.crowd.size,sides:net.host?[mine,other]:[other,mine]})
-}
-// Words from those who look on. The host answers; the guest only if the host cannot.
-function gather(type,d,who){
- if(type==='scene'){net.heard=Date.now();if(!net.host)net.shows=false;return}
- if(type==='gone'){net.crowd.delete(who);refresh();return}
- if(type!=='look'&&type!=='seen')return;
- const name=tidy(d?.name,'Khách'),fresh=!net.crowd.has(who);
- if(fresh&&net.crowd.size>=99)return;
- net.crowd.set(who,{name,at:Date.now()});
- if(fresh){if(kind==='net'&&!film)notice(name+' vào xem.',2200);refresh()}
- if(type!=='look')return;
- if(net.shows)exhibit();else{const mine=net,at=Date.now();setTimeout(()=>{if(net===mine&&net.heard<at){net.shows=true;exhibit()}},1600)}
-}
-function catchUp(){net.need=true;net.queue=[];net.stuck=0;net.link.ask()}
-const sideOf=(d,seat)=>{const name=tidy(d?.name,'');return{name:!name||name==='Đối thủ'?'Người chơi '+(seat+1):name,who:known(Catalog.people,d?.avatar)||'khai',cues:cuesOf(d)}};
-function watchRoom(text){
- const code=Relay.clean(text||'');
- if(code.length!==Relay.size){const n=$('codeNote');if(!n)return;n.hidden=false;n.textContent='Mã phòng có '+Relay.size+' ký tự. Hãy xem lại.';return}
- if(!Relay.able()){receiveless();return}
- shut=null;if(net)hangUp();
- const mine={watch:true,host:false,id:null,sides:[sideOf(null,0),sideOf(null,1)],sure:new Set,fans:0,need:true,met:false,stuck:0,queue:[],blow:null,sent:0,shown:'',
-  get name(){return this.sides[1].name},get who(){return this.sides[state.turn].who},get cues(){return this.sides[state.turn].cues}},on=f=>(...a)=>{if(net===mine)return f(...a)};
- net=mine;
- mine.link=Relay.watch(code,tidy(pref.name,'Khách'),{
-  needs:()=>mine.need,
-  state:on(()=>{if(kind==='net')refresh();else roomNote()}),
-  message:on((type,d,seat)=>{try{onlook(type,d,seat)}catch(e){console.warn('watch',type,e)}})
- });
- openBox('Vào xem phòng '+code.slice(0,3)+' '+code.slice(3),'<p id="roomNote" class="center"></p><div class="actions"><button class="secondary" id="cancel">Thôi</button></div>','','room');
- shut=()=>{if(kind!=='net')hangUp()};bind('cancel',close);roomNote();blocked();
- setTimeout(()=>{if(net===mine&&!mine.id&&mine.link.state==='open')roomNote('Chưa thấy ai trong phòng này. Hãy xem lại mã phòng.')},14000);
- setTimeout(()=>{if(net===mine&&!mine.met&&mine.link.state==='live')roomNote('Chưa xem được. Ít nhất một trong hai người chơi cần cập nhật PoolLab.')},20000)
-}
-function onlook(type,d,seat){
- if(!d||typeof d!=='object')d={};
- if(type==='broken'){receive(type);return}
- if(type==='gap'){catchUp();return}
- if((type==='hello'||type==='scene')&&d.v!==EDITION){strangers(d.v<EDITION?'Máy của người chơi':'Máy của bạn',d.v>EDITION,'xem được');return}
- if(type==='hello'){net.sides[seat]=sideOf(d,seat);refresh();return}
- if(type==='scene'){
-  net.met=true;
-  if(d.wait||d.busy){if(kind!=='net')roomNote(d.wait?'Trận chưa bắt đầu. Đủ hai người chơi là bạn xem được ngay.':'Đang đợi cú này xong…');return}
-  if(Array.isArray(d.sides))net.sides=[0,1].map(i=>sideOf(d.sides[i],i));
-  net.fans=Math.round(limit(+d.fans||0,0,99));
-  if(net.need||!(report||swinging()||film||net.queue.length)&&+d.p>progress())adopt(d);else refresh();
-  return
- }
- if(type==='start'){if(!seat&&types.includes(d.mode)){net.id=String(d.id);net.need=false;begin(d);net.link.ask()}return}
- if(type==='sync'){adopt(d);return}
- if(kind!=='net'||net.need)return;
- if(type==='aim'){followCue(d,seat);return}
- if(type==='bye'){
-  const who=nameOf(seat),names=[nameOf(0),nameOf(1)],over=race.done,score=score2(),mode=state.mode;
-  race.names=names;hangUp();if(film)endFilm(true);report=null;Object.assign(stroke,{phase:'idle',pull:0,to:0});race.done=state.over=true;
-  openBox(who+' đã rời phòng',score+'<p>'+(over?'Trận đấu đã xong.':'Trận đấu dừng ở đây.')+'</p><div class="actions"><button class="primary" id="ok">Về sảnh</button></div>');
-  shut=()=>fallBack(mode);bind('ok',close);return
- }
- if(type==='grant')return;
- net.queue.push([type,d,seat]);drain();request()
-}
-// After a rack: only the two who play decide how it goes on.
-function endSeen(res){
- const w=state.winner,more=!race.done;res.seen=true;
- openBox(w===null?'Hòa điểm':nameOf(w)+(more?' thắng ván '+race.rack:race.to>1?' thắng trận':' thắng')+'!',(race.to>1?score2():'')+'<p>'+(res.message||'')+'</p><p class="center">'+(more?'Đang chờ hai người chơi vào ván tiếp…':'Đang chờ hai người chơi đấu lại…')+'</p><div class="actions"><button class="secondary" id="change">Thôi xem</button><button class="secondary" id="seen">Xem lại</button></div>','','end');
- bind('change',leave);$('seen').hidden=!last;bind('seen',()=>again(res))
+ if(net.link.state==='off'){tieAgain();return}
+ openBox('Trận hai máy','<div class="tally"><span>'+nameOf(me)+'</span><b>'+race.won[me]+' – '+race.won[1-me]+'</b><span>'+nameOf(1-me)+'</span></div><div class="note">'+label(state.mode)+' · '+(race.to>1?'Chạm '+race.to:'1 ván')+' · '+tableNow().name+' · '+(race.guide?'Có':'Không')+' đường ngắm</div><p>Mỗi cú có '+LIMIT+' giây. Nếu mất kết nối hay lỡ thoát, mở lại PoolLab trong 30 phút rồi quét mã để đánh tiếp.</p><div class="actions"><button class="secondary" id="quit">'+ico('leave')+'Rời trận</button><button class="primary" id="ok">Chơi tiếp</button></div>');
+ bind('ok',close);bind('quit',()=>confirmBox('Rời trận?','Đối thủ sẽ được xử thắng.','Rời trận',leave))
 }
 function leave(){
- const mode=state.mode;if(net?.rank&&!race.done&&!watching())Ranks.done(net.rank.match,false);
+ const mode=state.mode;
  net?.link.send('bye',{});hangUp();fallBack(mode)
 }
 function approach(){
@@ -1972,12 +1810,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='Space'&&!e.repeat&&e.target.tagName!=='BUTTON'){e.preventDefault();strike()}
 });
 window.addEventListener('resize',layout);window.addEventListener('orientationchange',()=>setTimeout(()=>{tall();layout()},350));window.addEventListener('room',()=>request());
-document.addEventListener('visibilitychange',()=>{if(document.hidden){save();holdRoom();audio.pause()}else{previous=0;request();audio.resume()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){save();audio.pause()}else{previous=0;request();audio.resume()}});
 allowed();crouch();padText();restore();if(!live())showHome();
-// Opened from an invitation. A match in the same room simply goes on.
-const guestCode=new URLSearchParams(location.search).get('phong'),fanCode=new URLSearchParams(location.search).get('xem');
-if(fanCode){try{window.history.replaceState(null,'',location.pathname)}catch{}if(!live())watchRoom(fanCode)}
-else if(guestCode){try{window.history.replaceState(null,'',location.pathname)}catch{}if(!live()&&Relay.clean(guestCode).length===Relay.size)joinRoom(guestCode)}
-else if(!live()){backToRoom();greet()}
 Locks.refresh()
 })();

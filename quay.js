@@ -9,7 +9,7 @@ globalThis.Quay = (() => {
   const money = v => v.toLocaleString('vi-VN') + 'đ', nice = c => c.slice(0, 3) + ' ' + c.slice(3), code = () => typed || get('device') || '';
   const plain = s => s.toUpperCase().replace(/O/g, '0').replace(/[^0-9A-Z]/g, '').replace(/0/g, 'Q').replace(/[1I]/g, 'L');
   // On the web page the bank account and paying; in the game only the invitation and the way to that page.
-  const web = 'web' in document.documentElement.dataset, there = () => 'gioi-thieu.html?ma=' + code() + '#mua'; let typed = '';
+  const web = 'web' in document.documentElement.dataset, there = () => ((globalThis.PoolBuild || {}).home || 'gioi-thieu.html') + '?ma=' + code() + '#mua'; let typed = '';
   let d = null, tab = 'mua', timer = 0, from = null, busy = false, last = '', waiting = false;
 
   async function ask(more) {
@@ -64,7 +64,7 @@ globalThis.Quay = (() => {
         el('div', {className: 'keys'}, button(o.state === 'no' ? 'Báo chuyển lại' : 'Tôi đã chuyển khoản', () => act({act: 'sent'}), true), o.state === 'no' ? talk() : null, back))),
       el('p', {className: 'dim'}, 'Quét bằng app ngân hàng là điền sẵn hết.')];
   }
-  const link = () => { const b = globalThis.PoolBuild || {}; return (location.protocol === 'https:' ? b.site : new URL('./', location.href).href.split('?')[0]) + 'gioi-thieu.html?gt=' + code(); };
+  const link = () => { const b = globalThis.PoolBuild || {}; if (b.home) return location.origin + '/?gt=' + code(); return (location.protocol === 'https:' ? b.site : new URL('./', location.href).href.split('?')[0]) + 'gioi-thieu.html?gt=' + code(); };
   function invite() {
     const url = link(), text = 'Chơi thử bi-a PoolLab 3 nhé: ' + url, due = d.gifts.filter(g => !g.done), had = d.gifts.filter(g => g.done), what = g => g.kind === 'cash' ? money(g.sum) : g.name;
     const pic = VietQR.picture(url, 420); pic.setAttribute('role', 'img'); pic.setAttribute('aria-label', 'Mã QR link mời');
